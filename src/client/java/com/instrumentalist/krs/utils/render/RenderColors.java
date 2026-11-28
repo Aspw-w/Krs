@@ -24,7 +24,6 @@ public final class RenderColors {
     public static final Color CIV_BREAK = LINE;
     public static final Color BREAKER = LINE;
     public static final Color NUKER = LINE;
-    public static final Color ANTI_VOID = LINE;
 
     public static final Color VEIN_MINER = LINE;
     public static final Color TUNNEL_MINER = LINE;
