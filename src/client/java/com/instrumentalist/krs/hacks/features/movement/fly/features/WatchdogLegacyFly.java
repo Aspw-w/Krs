@@ -115,10 +115,10 @@ public class WatchdogLegacyFly implements FlyEvent {
 
             BlinkUtil.INSTANCE.doBlink();
             blinking = true;
-            damageRequestTime = System.currentTimeMillis();
-            TimerUtil.reset();
-            boost(player);
             awaitingDamage = true;
+            damageRequestTime = System.currentTimeMillis();
+            moveSpeed = 0.0;
+            TimerUtil.reset();
         } else {
             startTime = System.currentTimeMillis();
             airStart = true;
@@ -201,7 +201,7 @@ public class WatchdogLegacyFly implements FlyEvent {
             }
         }
 
-        if (waitingForSelfDamage(mc.player)) {
+        if (awaitingDamage || waitingForSelfDamage(mc.player)) {
             LocalPlayer player = mc.player;
             InputUtil.stop(player.input);
             MovementUtil.setVelocityY(0.0);
@@ -236,10 +236,10 @@ public class WatchdogLegacyFly implements FlyEvent {
 
         for (int i = 0; i < 2; i++) {
             if (moveSpeed > 0.25)
-                moveSpeed -= moveSpeed / 250;
+                moveSpeed -= moveSpeed / 259;
         }
 
-        if (moveSpeed >= 1.04) {
+        if (moveSpeed >= 1.1) {
             TimerUtil.timerSpeed = 2.5f;
         } else {
             TimerUtil.timerSpeed = 1.1f;
@@ -265,16 +265,20 @@ public class WatchdogLegacyFly implements FlyEvent {
             return;
         }
 
-        if (awaitingDamage && event.post) {
+        if (awaitingDamage) {
+            MovementUtil.stopMoving();
+            if (!event.post) return;
+
             if (player.hurtTime > 0) {
                 awaitingDamage = false;
                 releaseBlink(true);
+                boost(player);
             } else if (System.currentTimeMillis() - damageRequestTime > DAMAGE_TIMEOUT_MS) {
                 FlyModule flyModule = ModuleManager.getModule(FlyModule.class);
                 if (flyModule != null)
                     flyModule.setState(false);
-                return;
             }
+            return;
         }
 
         event.onGround = true;
