@@ -274,7 +274,7 @@ public abstract class HeldItemRendererMixin implements IMinecraft {
             }
 
             case "spin" -> {
-                float spin = (System.nanoTime() / 1_000_000L % 1000L) / (float) 1000L * 360.0F;
+                float spin = this.getSpinDegrees();
 
                 matrices.rotate(Axis.ZP.rotationDegrees(-spin));
                 matrices.translate((arm == HumanoidArm.RIGHT ? 1 : -1) * (-0.05F + 0.15F * 0.85F), 0.2F - 0.15F * 0.53F, 0.0F);
@@ -284,6 +284,33 @@ public abstract class HeldItemRendererMixin implements IMinecraft {
                 this.applyBlockTransformation(matrices, arm);
             }
         }
+    }
+
+    @Unique
+    private void applyHeldSpinAnimation(PoseStack matrices, HumanoidArm arm, float equipProgress) {
+        int direction = arm == HumanoidArm.RIGHT ? 1 : -1;
+        float sizeModifier = getItemModelScale();
+        float realEquipProgress = Camera.shouldSkipEquipAnimation() ? 0.0F : equipProgress;
+        float tipOffset = 0.4375F * 0.68F;
+
+        matrices.translate(direction * 0.3F, -0.25F, -1.4F);
+        matrices.translate(0.0F, realEquipProgress * -0.45F, 0.0F);
+        this.applyCustomItemPosition(matrices, arm);
+        if (sizeModifier != 1.0F)
+            matrices.scale(sizeModifier, sizeModifier, sizeModifier);
+
+        matrices.rotate(Axis.YP.rotationDegrees(direction * 22.0F));
+        matrices.rotate(Axis.XP.rotationDegrees(25.0F));
+        matrices.rotate(Axis.ZP.rotationDegrees(direction * -this.getSpinDegrees()));
+        matrices.rotate(Axis.YP.rotationDegrees(direction * 90.0F));
+        matrices.rotate(Axis.ZP.rotationDegrees(direction * -45.0F));
+        matrices.translate(direction * -tipOffset, -tipOffset, 0.0F);
+        this.applyModernDisplayInverse(matrices, arm);
+    }
+
+    @Unique
+    private float getSpinDegrees() {
+        return (System.nanoTime() / 1_000_000L % 1000L) / (float) 1000L * 360.0F;
     }
 
     @Inject(method = "submitArmWithItem", at = {
@@ -489,6 +516,8 @@ public abstract class HeldItemRendererMixin implements IMinecraft {
                         this.applyFirstPersonItem(matrices, arm, renderedEquipProgress * 0.5F, renderedSwingProgress);
                         this.applyBlockTransformation(matrices, arm);
                         this.applyLegacyItemTransform(matrices, arm);
+                    } else if (OldHitting.mode.get().equalsIgnoreCase("held spin")) {
+                        this.applyHeldSpinAnimation(matrices, arm, renderedEquipProgress);
                     } else if (OldHitting.mode.get().equalsIgnoreCase("leaked")) {
                         this.applyLeakedAnimation(matrices, arm, renderedEquipProgress, renderedSwingProgress);
                     } else {

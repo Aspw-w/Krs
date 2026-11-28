@@ -12,6 +12,7 @@ import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import com.instrumentalist.krs.utils.math.TimerUtil;
 import com.instrumentalist.krs.utils.move.InputUtil;
 import com.instrumentalist.krs.utils.move.MovementUtil;
+import com.instrumentalist.krs.utils.packet.BlinkUtil;
 import com.instrumentalist.krs.utils.packet.PacketUtil;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.Packet;
@@ -52,6 +53,7 @@ public class WatchdogLegacyFly implements FlyEvent {
     private static final long PEARL_PENDING_MS = 10000L;
     private static final long DAMAGE_TIMEOUT_MS = 5000L;
     private static boolean awaitingDamage = false;
+    private static boolean blinking = false;
     private static boolean skipMotionTick = false;
     private static long damageRequestTime = 0L;
 
@@ -75,6 +77,7 @@ public class WatchdogLegacyFly implements FlyEvent {
     }
 
     public static void enable() {
+        releaseBlink(true);
         flagged = false;
         started = false;
         airStart = false;
@@ -110,10 +113,12 @@ public class WatchdogLegacyFly implements FlyEvent {
             }
             PacketUtil.sendPacket(new ServerboundMovePlayerPacket.Pos(player.position().x, player.position().y, player.position().z, true, false));
 
-            awaitingDamage = true;
+            BlinkUtil.INSTANCE.doBlink();
+            blinking = true;
             damageRequestTime = System.currentTimeMillis();
-            moveSpeed = 0.0;
             TimerUtil.reset();
+            boost(player);
+            awaitingDamage = true;
         } else {
             startTime = System.currentTimeMillis();
             airStart = true;
@@ -131,7 +136,15 @@ public class WatchdogLegacyFly implements FlyEvent {
         moveSpeed = 1.25;
     }
 
+    private static void releaseBlink(boolean flush) {
+        if (!blinking) return;
+        blinking = false;
+        BlinkUtil.INSTANCE.sync(flush, true);
+        BlinkUtil.INSTANCE.stopBlink();
+    }
+
     public static void disable() {
+        releaseBlink(!awaitingDamage);
         flagged = false;
         started = false;
         airStart = false;
@@ -188,7 +201,7 @@ public class WatchdogLegacyFly implements FlyEvent {
             }
         }
 
-        if (awaitingDamage || waitingForSelfDamage(mc.player)) {
+        if (waitingForSelfDamage(mc.player)) {
             LocalPlayer player = mc.player;
             InputUtil.stop(player.input);
             MovementUtil.setVelocityY(0.0);
@@ -252,18 +265,16 @@ public class WatchdogLegacyFly implements FlyEvent {
             return;
         }
 
-        if (awaitingDamage) {
-            MovementUtil.stopMoving();
-            if (!event.post) return;
-
+        if (awaitingDamage && event.post) {
             if (player.hurtTime > 0) {
-                boost(player);
+                awaitingDamage = false;
+                releaseBlink(true);
             } else if (System.currentTimeMillis() - damageRequestTime > DAMAGE_TIMEOUT_MS) {
                 FlyModule flyModule = ModuleManager.getModule(FlyModule.class);
                 if (flyModule != null)
                     flyModule.setState(false);
+                return;
             }
-            return;
         }
 
         event.onGround = true;

@@ -12,7 +12,6 @@ import com.instrumentalist.krs.screen.NanoVGClickGuiScreen;
 import net.minecraft.core.Direction;
 import com.instrumentalist.krs.utils.math.TimerUtil;
 import com.instrumentalist.krs.hacks.features.player.Freecam;
-import com.instrumentalist.krs.hacks.features.exploit.Blink;
 import com.instrumentalist.krs.hacks.features.exploit.disabler.DisablerModule;
 import com.instrumentalist.krs.hacks.features.exploit.LookTP;
 import com.instrumentalist.krs.hacks.features.exploit.Teleportation;
@@ -30,7 +29,6 @@ import com.instrumentalist.krs.utils.nanovg.MaterialIcon;
 import com.instrumentalist.krs.utils.nanovg.NanoVGManager;
 import com.instrumentalist.krs.utils.nanovg.NanoVGTextFormatter;
 import com.instrumentalist.krs.utils.nanovg.NVGFonts;
-import com.instrumentalist.krs.utils.packet.BlinkUtil;
 import com.instrumentalist.krs.utils.render.NanoVGTheme;
 import com.instrumentalist.krs.utils.render.RenderUtil;
 import com.instrumentalist.krs.utils.render.VanillaHudStyle;
@@ -329,10 +327,9 @@ public class Interface extends Module {
     private static final int INFO_HYPIXEL_DISABLER = 0;
     private static final int INFO_LOOK_TP = 1;
     private static final int INFO_BREAKING = 2;
-    private static final int INFO_BLINKING = 3;
-    private static final int INFO_SCAFFOLD_BLOCKS = 4;
-    private static final int INFO_MURDERER_COUNT = 5;
-    private static final float[] moduleInformationFadeProgress = new float[6];
+    private static final int INFO_SCAFFOLD_BLOCKS = 3;
+    private static final int INFO_MURDERER_COUNT = 4;
+    private static final float[] moduleInformationFadeProgress = new float[5];
     private static long hudFrameCounter;
     private static long playerListCacheFrame = -1L;
     private static long playerListNextRefreshNanos;
@@ -1599,12 +1596,6 @@ public class Interface extends Module {
         if (progress > 0f)
             entries.add(new StyledTextRenderEntry("Breaking...", centerX, startY, progress));
         if (breakingActive) startY -= 40f;
-
-        boolean blinking = BlinkUtil.INSTANCE.getBlinking();
-        progress = advanceModuleInformationFade(INFO_BLINKING, blinking, deltaSpeed);
-        if (progress > 0f)
-            entries.add(new StyledTextRenderEntry("Blinking... " + (Blink.directions.get().equalsIgnoreCase("incoming") ? "(Incoming)" : "(x" + BlinkUtil.INSTANCE.getPacketCount() + ")"), centerX, startY, progress));
-        if (blinking) startY -= 40f;
 
         boolean scaffoldActive = ModuleManager.getModuleState(Scaffold.class) && mc.player != null;
         progress = advanceModuleInformationFade(INFO_SCAFFOLD_BLOCKS, scaffoldActive, deltaSpeed);
