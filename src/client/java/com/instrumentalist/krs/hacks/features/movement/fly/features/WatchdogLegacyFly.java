@@ -133,7 +133,7 @@ public class WatchdogLegacyFly implements FlyEvent {
         skipMotionTick = true;
         startTime = System.currentTimeMillis();
         player.jumpFromGround();
-        moveSpeed = 1.25;
+        moveSpeed = 1.6;
     }
 
     private static void releaseBlink(boolean flush) {
@@ -203,6 +203,7 @@ public class WatchdogLegacyFly implements FlyEvent {
 
         if (awaitingDamage || waitingForSelfDamage(mc.player)) {
             LocalPlayer player = mc.player;
+            TimerUtil.timerSpeed = 0.2f;
             InputUtil.stop(player.input);
             MovementUtil.setVelocityY(0.0);
             MovementUtil.stopMoving();
@@ -236,11 +237,11 @@ public class WatchdogLegacyFly implements FlyEvent {
 
         for (int i = 0; i < 2; i++) {
             if (moveSpeed > 0.25)
-                moveSpeed -= moveSpeed / 259;
+                moveSpeed -= moveSpeed / 249;
         }
 
-        if (moveSpeed >= 1.1) {
-            TimerUtil.timerSpeed = 2.5f;
+        if (moveSpeed >= 1.2) {
+            TimerUtil.timerSpeed = 3f;
         } else {
             TimerUtil.timerSpeed = 1.1f;
         }
@@ -258,8 +259,10 @@ public class WatchdogLegacyFly implements FlyEvent {
         event.callInPost = true;
 
         if (!started) {
-            if (waitingForSelfDamage(player))
+            if (waitingForSelfDamage(player)) {
+                TimerUtil.timerSpeed = 0.2f;
                 MovementUtil.stopMoving();
+            }
             if (event.post)
                 started = start(player);
             return;

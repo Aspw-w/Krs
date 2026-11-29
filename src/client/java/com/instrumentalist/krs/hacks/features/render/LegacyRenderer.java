@@ -478,7 +478,7 @@ public class LegacyRenderer extends Module {
     private static HumanoidModel.ArmPose legacyArmPose(HumanoidRenderState state, HumanoidArm arm) {
         HumanoidModel.ArmPose pose = arm == HumanoidArm.RIGHT ? state.rightArmPose : state.leftArmPose;
 
-        if (pose == HumanoidModel.ArmPose.BLOCK && isSwordBlock(arm == HumanoidArm.RIGHT ? state.rightHandItemStack : state.leftHandItemStack))
+        if (pose == HumanoidModel.ArmPose.BLOCK && ((com.instrumentalist.mixin.oringo.IEntityRenderState) state).client$getEntity() instanceof LocalPlayer && isSwordBlock(arm == HumanoidArm.RIGHT ? state.rightHandItemStack : state.leftHandItemStack))
             return HumanoidModel.ArmPose.ITEM;
 
         return switch (pose) {

@@ -107,7 +107,7 @@ public abstract class PlayerEntityRendererMixin implements IMinecraft {
 
     @ModifyReturnValue(method = "getArmPose(Lnet/minecraft/world/entity/Avatar;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/client/model/HumanoidModel$ArmPose;", at = @At("RETURN"))
     private static HumanoidModel.ArmPose legacyRendererHideSwordBlock(HumanoidModel.ArmPose original, Avatar avatar, ItemStack stack, InteractionHand hand) {
-        if (original == HumanoidModel.ArmPose.BLOCK && LegacyRenderer.isSwordBlock(stack))
+        if (original == HumanoidModel.ArmPose.BLOCK && avatar instanceof LocalPlayer && LegacyRenderer.isSwordBlock(stack))
             return HumanoidModel.ArmPose.ITEM;
         return original;
     }
