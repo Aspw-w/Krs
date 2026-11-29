@@ -287,20 +287,22 @@ public abstract class HeldItemRendererMixin implements IMinecraft {
     }
 
     @Unique
-    private void applyHeldSpinAnimation(PoseStack matrices, HumanoidArm arm, float equipProgress) {
+    private void applyHeldSpinAnimation(PoseStack matrices, HumanoidArm arm, float equipProgress, float swingProgress) {
         int direction = arm == HumanoidArm.RIGHT ? 1 : -1;
         float sizeModifier = getItemModelScale();
         float realEquipProgress = Camera.shouldSkipEquipAnimation() ? 0.0F : equipProgress;
         float tipOffset = 0.4375F * 0.68F;
+        float thrust = Mth.sin(Mth.sqrt(swingProgress) * (float) Math.PI);
 
         matrices.translate(direction * 0.3F, -0.25F, -1.4F);
         matrices.translate(0.0F, realEquipProgress * -0.45F, 0.0F);
+        matrices.translate(direction * -0.08F * thrust, 0.04F * thrust, -0.36F * thrust);
         this.applyCustomItemPosition(matrices, arm);
         if (sizeModifier != 1.0F)
             matrices.scale(sizeModifier, sizeModifier, sizeModifier);
 
-        matrices.rotate(Axis.YP.rotationDegrees(direction * 22.0F));
-        matrices.rotate(Axis.XP.rotationDegrees(25.0F));
+        matrices.rotate(Axis.YP.rotationDegrees(direction * (22.0F - thrust * 8.0F)));
+        matrices.rotate(Axis.XP.rotationDegrees(25.0F - thrust * 10.0F));
         matrices.rotate(Axis.ZP.rotationDegrees(direction * -this.getSpinDegrees()));
         matrices.rotate(Axis.YP.rotationDegrees(direction * 90.0F));
         matrices.rotate(Axis.ZP.rotationDegrees(direction * -45.0F));
@@ -517,7 +519,7 @@ public abstract class HeldItemRendererMixin implements IMinecraft {
                         this.applyBlockTransformation(matrices, arm);
                         this.applyLegacyItemTransform(matrices, arm);
                     } else if (OldHitting.mode.get().equalsIgnoreCase("held spin")) {
-                        this.applyHeldSpinAnimation(matrices, arm, renderedEquipProgress);
+                        this.applyHeldSpinAnimation(matrices, arm, renderedEquipProgress, renderedSwingProgress);
                     } else if (OldHitting.mode.get().equalsIgnoreCase("leaked")) {
                         this.applyLeakedAnimation(matrices, arm, renderedEquipProgress, renderedSwingProgress);
                     } else {
