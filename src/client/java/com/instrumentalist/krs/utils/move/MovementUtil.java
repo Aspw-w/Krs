@@ -1,15 +1,11 @@
 package com.instrumentalist.krs.utils.move;
 
 import com.instrumentalist.krs.utils.IMinecraft;
-import com.instrumentalist.krs.hacks.features.combat.KillAura;
 import com.instrumentalist.krs.hacks.features.combat.TargetStrafe;
-import com.instrumentalist.krs.utils.entity.EntityExtension;
-import com.instrumentalist.krs.utils.math.RotationScraper;
 import net.minecraft.client.player.ClientInput;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -138,10 +134,7 @@ public class MovementUtil implements IMinecraft {
         float yaw = player.getYRot();
 
         if (TargetStrafe.targetStrafeHook()) {
-            float targetYaw = RotationScraper.INSTANCE.getRotationsEntity((LivingEntity) KillAura.closestEntity).getFirst();
-            double targetDistance = EntityExtension.distanceToWithoutY(player, KillAura.closestEntity);
-            float desiredYaw = TargetStrafe.getDesiredMovementYaw(targetYaw, targetDistance);
-            yaw = TargetStrafe.getCurrentMovementYaw(desiredYaw);
+            yaw = TargetStrafe.getCurrentMovementYaw(TargetStrafe.getDesiredMovementYaw());
         }
 
         ClientInput input = player.input;
@@ -470,10 +463,7 @@ public class MovementUtil implements IMinecraft {
 
         if (isMoving()) {
             if (TargetStrafe.targetStrafeHook()) {
-                float targetYaw = RotationScraper.INSTANCE.getRotationsEntity((LivingEntity) KillAura.closestEntity).getFirst();
-                double targetDistance = EntityExtension.distanceToWithoutY(player, KillAura.closestEntity);
-                float desiredYaw = TargetStrafe.getDesiredMovementYaw(targetYaw, targetDistance);
-                TargetStrafe.SteeringResult steering = TargetStrafe.steer(desiredYaw, speed);
+                TargetStrafe.SteeringResult steering = TargetStrafe.steer(TargetStrafe.getDesiredMovementYaw(), speed);
 
                 if (steering.safe())
                     setSpeed(speed, steering.yaw());

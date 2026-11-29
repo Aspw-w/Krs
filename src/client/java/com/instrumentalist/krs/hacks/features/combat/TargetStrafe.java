@@ -13,7 +13,10 @@ import com.instrumentalist.krs.utils.render.RenderUtil;
 import com.instrumentalist.krs.utils.IMinecraft;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -33,6 +36,14 @@ public final class TargetStrafe implements IMinecraft {
     private static final float MAX_TURN_PER_TICK = 22.5f;
     private static final int ORBIT_SEGMENTS = 64;
     private static final double MIN_ORBIT_RADIUS = 0.3;
+    private static final double MIN_PREDICTION_SPEED = 0.2;
+    private static final double MIN_PREDICTION_TICKS = 1.0;
+    private static final double MAX_PREDICTION_TICKS = 8.0;
+    private static final double PREDICTION_SMOOTHING = 0.35;
+
+    private static Entity predictionTarget;
+    private static Vec3 predictionOffset = Vec3.ZERO;
+    private static Vec3 previousPredictionOffset = Vec3.ZERO;
 
     private static float steeringOffset;
 
@@ -55,6 +66,71 @@ public final class TargetStrafe implements IMinecraft {
         }
 
         return (ModuleManager.getModuleState(FlyModule.class) || ModuleManager.getModuleState(SpeedModule.class)) && (!KillAura.strafeJumpOnly.get() || InputConstants.isKeyDown(InputConstants.getKey(mc.options.keyJump.saveString()).getValue())) && !InputConstants.isKeyDown(InputConstants.getKey(mc.options.keyLeft.saveString()).getValue()) && !InputConstants.isKeyDown(InputConstants.getKey(mc.options.keyRight.saveString()).getValue()) && !InputConstants.isKeyDown(InputConstants.getKey(mc.options.keyDown.saveString()).getValue());
+    }
+
+    public static float getDesiredMovementYaw() {
+        var player = mc.player;
+        Entity target = KillAura.closestEntity;
+        if (player == null || target == null)
+            return player == null ? 0.0f : wrapDegrees(player.getYRot());
+
+        Vec3 center = getPredictedCenter(target, target.position(), 1.0f);
+        double deltaX = center.x - player.getX();
+        double deltaZ = center.z - player.getZ();
+        float targetYaw = (float) (Math.toDegrees(Math.atan2(deltaZ, deltaX)) - 90.0);
+        return getDesiredMovementYaw(targetYaw, Math.sqrt(deltaX * deltaX + deltaZ * deltaZ));
+    }
+
+    static void tickPrediction() {
+        Entity target = KillAura.closestEntity;
+        if (target != predictionTarget) {
+            predictionTarget = target;
+            Vec3 raw = target == null ? Vec3.ZERO : getRawPredictionOffset(target);
+            predictionOffset = raw;
+            previousPredictionOffset = raw;
+            return;
+        }
+
+        previousPredictionOffset = predictionOffset;
+        if (target == null)
+            return;
+
+        Vec3 raw = getRawPredictionOffset(target);
+        predictionOffset = predictionOffset.add(raw.subtract(predictionOffset).scale(PREDICTION_SMOOTHING));
+    }
+
+    private static Vec3 getPredictedCenter(Entity target, Vec3 base, float partialTicks) {
+        if (!KillAura.strafeTargetPrediction.get() || target != predictionTarget)
+            return base;
+
+        double offsetX = previousPredictionOffset.x + (predictionOffset.x - previousPredictionOffset.x) * partialTicks;
+        double offsetZ = previousPredictionOffset.z + (predictionOffset.z - previousPredictionOffset.z) * partialTicks;
+        return new Vec3(base.x + offsetX, base.y, base.z + offsetZ);
+    }
+
+    private static Vec3 getRawPredictionOffset(Entity target) {
+        var player = mc.player;
+        var level = mc.level;
+        if (!KillAura.strafeTargetPrediction.get() || player == null || level == null)
+            return Vec3.ZERO;
+
+        double velocityX = target.getX() - target.xo;
+        double velocityZ = target.getZ() - target.zo;
+        if (velocityX * velocityX + velocityZ * velocityZ <= COLLISION_EPSILON * COLLISION_EPSILON)
+            return Vec3.ZERO;
+
+        double deltaX = target.getX() - player.getX();
+        double deltaZ = target.getZ() - player.getZ();
+        double distance = Math.sqrt(deltaX * deltaX + deltaZ * deltaZ);
+        Vec3 motion = player.getDeltaMovement();
+        double playerSpeed = Math.max(MIN_PREDICTION_SPEED, MovementUtil.getSpeed(motion.x, motion.z));
+        double ticks = clamp(distance / playerSpeed, MIN_PREDICTION_TICKS, MAX_PREDICTION_TICKS);
+
+        Vec3 start = new Vec3(target.getX(), target.getY() + target.getBbHeight() * 0.5, target.getZ());
+        Vec3 end = start.add(velocityX * ticks, 0.0, velocityZ * ticks);
+        BlockHitResult hit = level.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, target));
+        Vec3 predicted = hit.getType() == HitResult.Type.MISS ? end : hit.getLocation();
+        return new Vec3(predicted.x - start.x, 0.0, predicted.z - start.z);
     }
 
     public static float getDesiredMovementYaw(float targetYaw, double targetDistance) {
@@ -387,6 +463,9 @@ public final class TargetStrafe implements IMinecraft {
 
     static void disable() {
         resetSteering();
+        predictionTarget = null;
+        predictionOffset = Vec3.ZERO;
+        previousPredictionOffset = Vec3.ZERO;
         PathLines.hide(ORBIT_LINE, ORBIT_LINE);
     }
 
@@ -399,7 +478,7 @@ public final class TargetStrafe implements IMinecraft {
             return;
         }
 
-        Vec3 center = RenderUtil.INSTANCE.getLerpedPos(target, event.partialTicks);
+        Vec3 center = getPredictedCenter(target, RenderUtil.INSTANCE.getLerpedPos(target, event.partialTicks), event.partialTicks);
         orbitPoints.clear();
         for (int segment = 0; segment <= ORBIT_SEGMENTS; segment++) {
             double angle = Math.PI * 2.0 * (segment % ORBIT_SEGMENTS) / ORBIT_SEGMENTS;

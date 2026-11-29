@@ -326,12 +326,21 @@ public class KillAura extends Module {
     @Setting
     public static final BooleanValue strafeJumpOnly = new BooleanValue("Strafe Jump Only", true, targetStrafe::get);
 
+    @Setting
+    public static final BooleanValue strafeTargetPrediction = new BooleanValue("Strafe Target Prediction", true, targetStrafe::get);
+
     public static Entity closestEntity = null;
     private static final Object PREDICTION_LINE = new Object();
     private static final int PREDICTION_TICKS = 10;
     private static final double PREDICTION_GRAVITY = 0.08D;
     private static final double PREDICTION_VERTICAL_DRAG = 0.98D;
     private static final double PREDICTION_MIN_DISTANCE_SQUARED = 0.15D * 0.15D;
+    private static final double AIM_LEAD_TICKS = 2.0D;
+    private static final double AIM_LEAD_MIN_VELOCITY_SQUARED = 0.01D * 0.01D;
+    private static final float AIM_LEAD_MAX_DEGREES = 15.0f;
+    private static final float[] AIM_LEAD_SCALES = {1.0f, 0.5f, 0.25f};
+    private float appliedAimLeadYaw;
+    private float appliedAimLeadPitch;
     private final ArrayList<Vec3> predictionPoints = new ArrayList<>(PREDICTION_TICKS + 1);
     public static final List<Entity> multiTargets = new ArrayList<>();
     private final ArrayList<TargetCandidate> targetCandidateBuffer = new ArrayList<>();
@@ -606,7 +615,10 @@ public class KillAura extends Module {
             return;
         }
 
+        if (closestEntity != closest.entity())
+            clearAimLead();
         closestEntity = closest.entity();
+        TargetStrafe.tickPrediction();
 
         if (multiMode) {
             multiTargets.clear();
@@ -920,8 +932,19 @@ public class KillAura extends Module {
             candidates.remove(candidates.size() - 1);
     }
 
+    private void clearAimLead() {
+        appliedAimLeadYaw = 0.0f;
+        appliedAimLeadPitch = 0.0f;
+    }
+
     private boolean faceSmartRotation(Entity target, float rotationSpeed, double maxRange, boolean ignoreBlocks) {
-        SmartRotationTarget rotationTarget = findSmartRotationTarget(target, maxRange, ignoreBlocks);
+        float baseYaw = Mth.wrapDegrees(Client.rotationManager.getRotationYaw() - appliedAimLeadYaw);
+        float basePitch = Mth.clamp(Client.rotationManager.getRotationPitch() - appliedAimLeadPitch, -90.0f, 90.0f);
+        clearAimLead();
+        SmartRotationTarget rotationTarget = findSmartRotationTarget(target, maxRange, ignoreBlocks, baseYaw, basePitch);
+        if (rotationTarget != null && targetPrediction.get())
+            rotationTarget = applyAimLead(target, rotationTarget, maxRange, ignoreBlocks);
+
         if (rotationTarget == null) {
             Client.rotationManager.faceEntity(target, rotationSpeed, false, false, maxRange);
             return Client.rotationManager.canHitEntityAtRotation(
@@ -943,13 +966,50 @@ public class KillAura extends Module {
         );
     }
 
-    private SmartRotationTarget findSmartRotationTarget(Entity target, double maxRange, boolean ignoreBlocks) {
+    private SmartRotationTarget applyAimLead(Entity target, SmartRotationTarget rotationTarget, double maxRange, boolean ignoreBlocks) {
+        var player = mc.player;
+        if (player == null)
+            return rotationTarget;
+
+        double velocityX = target.getX() - target.xo;
+        double velocityZ = target.getZ() - target.zo;
+        if (velocityX * velocityX + velocityZ * velocityZ < AIM_LEAD_MIN_VELOCITY_SQUARED)
+            return rotationTarget;
+
+        Vec3 eyesPos = player.getEyePosition();
+        AABB box = target.getBoundingBox();
+        double centerX = (box.minX + box.maxX) * 0.5D;
+        double centerY = (box.minY + box.maxY) * 0.5D;
+        double centerZ = (box.minZ + box.maxZ) * 0.5D;
+        double leadX = centerX + velocityX * AIM_LEAD_TICKS;
+        double leadZ = centerZ + velocityZ * AIM_LEAD_TICKS;
+        float leadYaw = Mth.wrapDegrees(rotationYawTo(leadX, leadZ, eyesPos.x, eyesPos.z)
+                - rotationYawTo(centerX, centerZ, eyesPos.x, eyesPos.z));
+        float leadPitch = rotationPitchTo(leadX, centerY, leadZ, eyesPos.x, eyesPos.y, eyesPos.z)
+                - rotationPitchTo(centerX, centerY, centerZ, eyesPos.x, eyesPos.y, eyesPos.z);
+        leadYaw = Mth.clamp(leadYaw, -AIM_LEAD_MAX_DEGREES, AIM_LEAD_MAX_DEGREES);
+        leadPitch = Mth.clamp(leadPitch, -AIM_LEAD_MAX_DEGREES, AIM_LEAD_MAX_DEGREES);
+
+        for (float scale : AIM_LEAD_SCALES) {
+            float yaw = Mth.wrapDegrees(rotationTarget.yaw() + leadYaw * scale);
+            float pitch = Mth.clamp(rotationTarget.pitch() + leadPitch * scale, -90.0f, 90.0f);
+            if (!Client.rotationManager.canHitEntityAtRotation(target, yaw, pitch, maxRange, ignoreBlocks))
+                continue;
+
+            appliedAimLeadYaw = Mth.wrapDegrees(yaw - rotationTarget.yaw());
+            appliedAimLeadPitch = pitch - rotationTarget.pitch();
+            return new SmartRotationTarget(yaw, pitch);
+        }
+
+        return rotationTarget;
+    }
+
+    private SmartRotationTarget findSmartRotationTarget(Entity target, double maxRange, boolean ignoreBlocks,
+                                                        float currentYaw, float currentPitch) {
         var player = mc.player;
         if (player == null || target == null)
             return null;
 
-        float currentYaw = Client.rotationManager.getRotationYaw();
-        float currentPitch = Client.rotationManager.getRotationPitch();
         Vec3 eyesPos = player.getEyePosition();
         double eyeX = eyesPos.x;
         double eyeY = eyesPos.y;
@@ -2296,6 +2356,8 @@ public class KillAura extends Module {
         blockTick = 0;
 
         closestEntity = null;
+        TargetStrafe.tickPrediction();
+        clearAimLead();
         multiTargets.clear();
         targetCandidateBuffer.clear();
         for (TargetCandidate candidate : targetCandidatePool)
