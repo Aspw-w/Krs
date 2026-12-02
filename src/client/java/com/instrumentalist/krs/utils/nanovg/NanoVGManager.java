@@ -68,11 +68,13 @@ public class NanoVGManager implements IMinecraft {
     }
 
     public static float toScaledMouseX(double mouseX) {
-        return (float) (mouseX * mc.getWindow().getGuiScale() / getUiScale());
+        return (float) (mouseX * getScaledScreenWidth()
+                / Math.max(1, mc.getWindow().getGuiScaledWidth()));
     }
 
     public static float toScaledMouseY(double mouseY) {
-        return (float) (mouseY * mc.getWindow().getGuiScale() / getUiScale());
+        return (float) (mouseY * getScaledScreenHeight()
+                / Math.max(1, mc.getWindow().getGuiScaledHeight()));
     }
 
     public static float fromFramebufferX(double x) {
