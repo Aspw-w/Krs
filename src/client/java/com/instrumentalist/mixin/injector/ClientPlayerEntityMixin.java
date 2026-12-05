@@ -186,7 +186,9 @@ public abstract class ClientPlayerEntityMixin extends Player {
 
     @ModifyReturnValue(method = "isShiftKeyDown()Z", at = @At("RETURN"))
     private boolean freecamShiftKeyHook(boolean original) {
-        return original && (Navigator.isControlling() || !Freecam.blocksPlayerInput() || Freecam.keepsSneak());
+        if (Freecam.keepsSneak())
+            return true;
+        return original && (Navigator.isControlling() || !Freecam.blocksPlayerInput());
     }
 
     @Inject(method = "raycastHitResult(FLnet/minecraft/world/entity/Entity;)Lnet/minecraft/world/phys/HitResult;", at = @At("HEAD"), cancellable = true)
