@@ -87,6 +87,7 @@ public class InvManager extends Module {
     private static final int MAX_SAME_POTIONS = 3;
     private static final int GOLDEN_APPLE_SLOT = 4;
     private static final int OFFHAND_SLOT = 40;
+    private static final int OFFHAND_MENU_SLOT = 45;
     private static final int ACTION_GAP_TICKS = 2;
     private static int lastClickTick = Integer.MIN_VALUE / 2;
 
@@ -196,7 +197,7 @@ public class InvManager extends Module {
             }
         }
 
-        if (sortGoldenApple(player, gameMode, inventory)) {
+        if (sortGoldenApple(player, gameMode, inventory) || mergeGoldenApples(player, gameMode, inventory)) {
             cleaning = true;
             tickCounter = nextItemDelay();
             return;
@@ -392,6 +393,62 @@ public class InvManager extends Module {
 
         swapItems(player, gameMode, bestIndex, GOLDEN_APPLE_SLOT);
         return true;
+    }
+
+    private boolean mergeGoldenApples(LocalPlayer player, MultiPlayerGameMode gameMode, Container inventory) {
+        if (player.containerMenu != player.inventoryMenu || !player.containerMenu.getCarried().isEmpty()) return false;
+
+        int size = Math.min(36, inventory.getContainerSize());
+        int targetIndex = offhandGapple.get() ? -1 : GOLDEN_APPLE_SLOT;
+        ItemStack target = offhandGapple.get() ? player.getOffhandItem() : inventory.getItem(GOLDEN_APPLE_SLOT);
+        int targetMenuSlot = offhandGapple.get() ? OFFHAND_MENU_SLOT : GOLDEN_APPLE_SLOT + 36;
+
+        if (getGoldenAppleRank(target) > 0 && target.getCount() < target.getMaxStackSize()) {
+            int source = -1;
+            for (int i = 0; i < size; i++) {
+                if (i == targetIndex) continue;
+                ItemStack stack = inventory.getItem(i);
+                if (!ItemStack.isSameItemSameComponents(stack, target)) continue;
+
+                if (source == -1 || stack.getCount() < stack.getMaxStackSize() && inventory.getItem(source).getCount() >= inventory.getItem(source).getMaxStackSize())
+                    source = i;
+            }
+
+            if (source != -1) {
+                moveStack(player, gameMode, inventory.getItem(source), toMenuSlot(source), target, targetMenuSlot);
+                return true;
+            }
+        }
+
+        for (int i = 0; i < size; i++) {
+            if (i == targetIndex) continue;
+            ItemStack stack = inventory.getItem(i);
+            if (getGoldenAppleRank(stack) == 0 || stack.getCount() >= stack.getMaxStackSize()) continue;
+
+            for (int j = i + 1; j < size; j++) {
+                if (j == targetIndex) continue;
+                ItemStack other = inventory.getItem(j);
+                if (other.getCount() >= other.getMaxStackSize() || !ItemStack.isSameItemSameComponents(other, stack)) continue;
+
+                moveStack(player, gameMode, other, toMenuSlot(j), stack, toMenuSlot(i));
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void moveStack(LocalPlayer player, MultiPlayerGameMode gameMode, ItemStack source, int sourceMenuSlot, ItemStack target, int targetMenuSlot) {
+        boolean remainder = source.getCount() + target.getCount() > target.getMaxStackSize();
+        int syncId = player.containerMenu.containerId;
+        gameMode.handleContainerInput(syncId, sourceMenuSlot, 0, ContainerInput.PICKUP, player);
+        gameMode.handleContainerInput(syncId, targetMenuSlot, 0, ContainerInput.PICKUP, player);
+        if (remainder)
+            gameMode.handleContainerInput(syncId, sourceMenuSlot, 0, ContainerInput.PICKUP, player);
+        markClick(player);
+    }
+
+    private static int toMenuSlot(int inventoryIndex) {
+        return inventoryIndex < 9 ? inventoryIndex + 36 : inventoryIndex;
     }
 
     private int compareGoldenApples(ItemStack apple1, ItemStack apple2) {
