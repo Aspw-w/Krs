@@ -33,6 +33,7 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.BasePressurePlateBlock;
+import net.minecraft.world.level.block.BedBlock;
 import com.instrumentalist.krs.utils.input.Keys;
 
 import java.util.ArrayList;
@@ -496,7 +497,7 @@ public class InvManager extends Module {
             } else if (isPotion(item)) {
                 PotionKey key = getPotionKey(stack);
                 if (key != null) potionGroups.computeIfAbsent(key, k -> new ArrayList<>()).add(i);
-            } else if (item instanceof BlockItem blockItem) {
+            } else if (item instanceof BlockItem blockItem && !(blockItem.getBlock() instanceof BedBlock)) {
                 if (blockItem.getBlock() instanceof BasePressurePlateBlock || !Scaffold.isScaffoldBlock(blockItem.getBlock()))
                     excessSlots[i] = true;
                 else

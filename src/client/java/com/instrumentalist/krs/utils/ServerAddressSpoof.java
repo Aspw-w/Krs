@@ -61,8 +61,9 @@ public final class ServerAddressSpoof {
     public static Component chat(Component component) {
         if (!enabled())
             return component;
-        return replaceDeep(replaceDeep(component, "rewound level", "Hypixel Level", 0),
-                "rewound experience", "Hypixel Experience", 0);
+        Component replaced = replaceDeep(component, "rewound level", "Hypixel Level", 0);
+        replaced = replaceDeep(replaced, "rewound experience", "Hypixel Experience", 0);
+        return replaceDeep(replaced, "rewound replay", "Hypixel Replay", 0);
     }
 
     private static Component replaceDeep(Component component, String from, String to, int depth) {
