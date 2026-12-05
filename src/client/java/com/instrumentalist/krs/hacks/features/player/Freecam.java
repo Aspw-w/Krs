@@ -66,7 +66,7 @@ public class Freecam extends Module {
 
     private static final IntValue speed = new IntValue("Speed", 2, 1, 9);
 
-    private static final BooleanValue noClip = new BooleanValue("No Clip", false);
+    private static final BooleanValue noClip = new BooleanValue("No Clip", true);
 
     private static boolean canFly = false;
     private static Vec3 camPos = Vec3.ZERO;
@@ -134,7 +134,7 @@ public class Freecam extends Module {
         keepSneak = false;
         selectedTool = 0;
         speed.set(2);
-        noClip.set(false);
+        noClip.set(true);
         makeNoClipTool();
     }
 
