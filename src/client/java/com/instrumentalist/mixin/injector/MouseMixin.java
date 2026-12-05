@@ -23,6 +23,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.lwjgl.sdl.SDLMouse;
 
 @Mixin(MouseHandler.class)
 public abstract class MouseMixin {
@@ -45,9 +47,17 @@ public abstract class MouseMixin {
     @Unique
     private boolean krs$chestStealerMouseLocked;
 
+    @Unique
+    private static final double KRS$HIDDEN_CURSOR_POS = -1_000_000.0;
+
     @Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
     private void mouseScrollEvent(long window, double horizontal, double vertical, CallbackInfo ci) {
         if (GuiInputBlocker.shouldBlockMinecraftMouse()) {
+            ci.cancel();
+            return;
+        }
+
+        if (ChestStealer.shouldMoveCamera()) {
             ci.cancel();
             return;
         }
@@ -69,11 +79,21 @@ public abstract class MouseMixin {
             return;
         }
 
-        if (Client.eventManager == null)
+        boolean chestStealerLocked = ChestStealer.shouldMoveCamera();
+
+        if (Client.eventManager == null) {
+            if (chestStealerLocked)
+                ci.cancel();
             return;
+        }
 
         if (Client.eventManager.hasListeners(KeyboardEvent.class))
             Client.eventManager.call(new KeyboardEvent(Keys.mouseKey(button.button()), action));
+
+        if (chestStealerLocked) {
+            ci.cancel();
+            return;
+        }
 
         if (!Client.eventManager.hasListeners(MouseClickEvent.class))
             return;
@@ -105,8 +125,16 @@ public abstract class MouseMixin {
     @Inject(method = "handleAccumulatedMovement", at = @At("HEAD"))
     private void syncChestStealerMouseLock(CallbackInfo ci) {
         boolean shouldLock = ChestStealer.shouldMoveCamera();
-        if (shouldLock == krs$chestStealerMouseLocked)
+        Window window = minecraft.getWindow();
+
+        if (shouldLock == krs$chestStealerMouseLocked) {
+            if (shouldLock) {
+                krs$centerCursor(window);
+                if (!SDLMouse.SDL_GetWindowRelativeMouseMode(window.handle()))
+                    InputConstants.grabMouse(window, this.xpos, this.ypos);
+            }
             return;
+        }
 
         krs$chestStealerMouseLocked = shouldLock;
         MouseHandler mouseHandler = (MouseHandler) (Object) this;
@@ -117,23 +145,52 @@ public abstract class MouseMixin {
             return;
         }
 
-        Window window = minecraft.getWindow();
-        double centerX = window.getScreenWidth() / 2.0;
-        double centerY = window.getScreenHeight() / 2.0;
-        this.xpos = centerX;
-        this.ypos = centerY;
+        krs$centerCursor(window);
         this.accumulatedDX = 0.0;
         this.accumulatedDY = 0.0;
         this.ignoreFirstMove = true;
         if (shouldLock)
-            InputConstants.grabMouse(window, centerX, centerY);
+            InputConstants.grabMouse(window, this.xpos, this.ypos);
         else
-            InputConstants.releaseMouse(window, centerX, centerY);
+            InputConstants.releaseMouse(window, this.xpos, this.ypos);
     }
 
     @Redirect(method = "onMove", at = @At(value = "FIELD", target = "Lnet/minecraft/client/MouseHandler;mouseGrabbed:Z", opcode = Opcodes.GETFIELD))
     private boolean useRelativeMotionWhileChestStealerLocksMouse(MouseHandler mouseHandler) {
         return mouseHandler.isMouseGrabbed() || krs$chestStealerMouseLocked;
+    }
+
+    @Inject(method = "onMove", at = @At("RETURN"))
+    private void keepCursorCenteredWhileChestStealerLocksMouse(long handle, double xpos, double ypos, double xrel, double yrel, CallbackInfo ci) {
+        if (krs$chestStealerMouseLocked)
+            krs$centerCursor(minecraft.getWindow());
+    }
+
+    @Inject(method = "resyncMousePosition", at = @At("HEAD"), cancellable = true)
+    private void skipResyncWhileChestStealerLocksMouse(CallbackInfo ci) {
+        if (!krs$chestStealerMouseLocked && !ChestStealer.shouldMoveCamera())
+            return;
+
+        krs$centerCursor(minecraft.getWindow());
+        ci.cancel();
+    }
+
+    @Inject(method = "getScaledXPos(Lcom/mojang/blaze3d/platform/Window;)D", at = @At("HEAD"), cancellable = true)
+    private void hideScaledXWhileChestStealerLocksMouse(Window window, CallbackInfoReturnable<Double> cir) {
+        if (ChestStealer.shouldMoveCamera())
+            cir.setReturnValue(KRS$HIDDEN_CURSOR_POS);
+    }
+
+    @Inject(method = "getScaledYPos(Lcom/mojang/blaze3d/platform/Window;)D", at = @At("HEAD"), cancellable = true)
+    private void hideScaledYWhileChestStealerLocksMouse(Window window, CallbackInfoReturnable<Double> cir) {
+        if (ChestStealer.shouldMoveCamera())
+            cir.setReturnValue(KRS$HIDDEN_CURSOR_POS);
+    }
+
+    @Unique
+    private void krs$centerCursor(Window window) {
+        this.xpos = window.getScreenWidth() / 2.0;
+        this.ypos = window.getScreenHeight() / 2.0;
     }
 
     @Redirect(method = "handleAccumulatedMovement", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/MouseHandler;isMouseGrabbed()Z"))
