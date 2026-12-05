@@ -71,6 +71,9 @@ public class InvManager extends Module {
     @Setting
     private final BooleanValue onlyInInventory = new BooleanValue("Only in Inventory", false);
 
+    @Setting
+    private final BooleanValue offhandGapple = new BooleanValue("Offhand Gapple", false);
+
     private int tickCounter = 0;
     private int startCounter = 0;
     private final ItemStack[] hotbarTargets = new ItemStack[9];
@@ -83,6 +86,7 @@ public class InvManager extends Module {
     private static final int MAX_HARMFUL_POTIONS = 3;
     private static final int MAX_SAME_POTIONS = 3;
     private static final int GOLDEN_APPLE_SLOT = 4;
+    private static final int OFFHAND_SLOT = 40;
     private static final int ACTION_GAP_TICKS = 2;
     private static int lastClickTick = Integer.MIN_VALUE / 2;
 
@@ -348,7 +352,7 @@ public class InvManager extends Module {
         int fallback = -1;
 
         for (int i = 8; i >= 0; i--) {
-            if (i == selected || i == GOLDEN_APPLE_SLOT || isToolHotbarSlot(i) || isScaffoldBlockStack(inventory.getItem(i))) continue;
+            if (i == selected || i == GOLDEN_APPLE_SLOT && !offhandGapple.get() || isToolHotbarSlot(i) || isScaffoldBlockStack(inventory.getItem(i))) continue;
 
             if (inventory.getItem(i).isEmpty())
                 return i;
@@ -369,7 +373,19 @@ public class InvManager extends Module {
                 bestIndex = i;
         }
 
-        if (bestIndex == -1 || bestIndex == GOLDEN_APPLE_SLOT) return false;
+        if (bestIndex == -1) return false;
+
+        if (offhandGapple.get()) {
+            ItemStack offhand = player.getOffhandItem();
+            if (getGoldenAppleRank(offhand) >= getGoldenAppleRank(inventory.getItem(bestIndex))) return false;
+
+            int fromSlot = bestIndex < 9 ? bestIndex + 36 : bestIndex;
+            gameMode.handleContainerInput(player.containerMenu.containerId, fromSlot, OFFHAND_SLOT, ContainerInput.SWAP, player);
+            markClick(player);
+            return true;
+        }
+
+        if (bestIndex == GOLDEN_APPLE_SLOT) return false;
 
         ItemStack current = inventory.getItem(GOLDEN_APPLE_SLOT);
         if (getGoldenAppleRank(current) >= getGoldenAppleRank(inventory.getItem(bestIndex))) return false;
