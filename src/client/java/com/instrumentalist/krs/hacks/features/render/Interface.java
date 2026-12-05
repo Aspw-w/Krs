@@ -1600,7 +1600,7 @@ public class Interface extends Module {
         boolean scaffoldActive = ModuleManager.getModuleState(Scaffold.class) && mc.player != null;
         progress = advanceModuleInformationFade(INFO_SCAFFOLD_BLOCKS, scaffoldActive, deltaSpeed);
         if (progress > 0f) {
-            int scaffoldBlocks = mc.player != null ? Scaffold.countUsableHotbarBlocks(mc.player.getInventory()) : 0;
+            int scaffoldBlocks = mc.player != null ? Scaffold.countUsableInventoryBlocks(mc.player.getInventory()) : 0;
             entries.add(new StyledTextRenderEntry("Amount: " + scaffoldBlocks, centerX, startY, progress));
         }
         if (scaffoldActive) startY -= 40f;

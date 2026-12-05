@@ -1001,6 +1001,19 @@ public class Scaffold extends Module {
         return stackSize;
     }
 
+    public static int countUsableInventoryBlocks(Container inventory) {
+        if (inventory == null) return 0;
+
+        int stackSize = 0;
+        if (inventory.getContainerSize() > OFFHAND_INVENTORY_INDEX)
+            stackSize += predictedSlotCount(inventory, OFFHAND_SLOT);
+
+        for (int i = 0; i < Math.min(36, inventory.getContainerSize()); i++)
+            stackSize += predictedSlotCount(inventory, i);
+
+        return stackSize;
+    }
+
     private static int predictedSlotCount(Container inventory, int slot) {
         int index = slot == OFFHAND_SLOT ? OFFHAND_INVENTORY_INDEX : slot;
         if (inventory == null || index < 0 || index >= inventory.getContainerSize())
