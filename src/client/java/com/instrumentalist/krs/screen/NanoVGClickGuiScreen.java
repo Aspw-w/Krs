@@ -336,7 +336,7 @@ public class NanoVGClickGuiScreen extends Screen {
                 closeListDropdown();
                 clearTextFocus();
                 pressedModule = row.module;
-                row.module.toggle();
+                row.module.toggleByUser();
                 return true;
             }
 
@@ -1905,7 +1905,7 @@ public class NanoVGClickGuiScreen extends Screen {
                 pressedControl = control;
             }
             case MODULE_ENABLED -> {
-                ((Module) control.target).toggle();
+                ((Module) control.target).toggleByUser();
                 pressedControl = control;
             }
             case MODULE_KEY -> bindingModule = (Module) control.target;

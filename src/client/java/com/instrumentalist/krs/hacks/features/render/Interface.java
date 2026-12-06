@@ -3019,7 +3019,7 @@ public class Interface extends Module {
                     tabGuiExpanded = true;
                     tabGuiModuleIndex = clampTabGuiIndex(tabGuiModuleIndex, modules.size());
                 } else if (event.action == Keys.PRESS && !modules.isEmpty()) {
-                    modules.get(tabGuiModuleIndex).toggle();
+                    modules.get(tabGuiModuleIndex).toggleByUser();
                 }
             }
             case Keys.KEY_LEFT -> {

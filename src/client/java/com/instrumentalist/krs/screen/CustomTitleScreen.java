@@ -6,6 +6,7 @@ import com.instrumentalist.krs.configs.ConfigManager;
 import com.instrumentalist.krs.utils.render.TitleBackground;
 import com.instrumentalist.krs.utils.GuiInputBlocker;
 import com.instrumentalist.krs.utils.audio.Mp3MusicPlayer;
+import com.instrumentalist.krs.utils.audio.UiSounds;
 import com.instrumentalist.krs.utils.nanovg.NanoVGManager;
 import com.instrumentalist.krs.utils.nanovg.NVGFonts;
 import com.instrumentalist.krs.utils.network.FileUtil;
@@ -516,6 +517,7 @@ public class CustomTitleScreen extends Screen implements IMinecraft {
                 float y = 45f * i;
 
                 if (isHovered(mouseX, mouseY, centerX, centerY + y, 200f, 38f)) {
+                    UiSounds.playClick();
                     switch (label) {
                         case "Single Player":
                             mc.gui.setScreen(new SelectWorldScreen(this));

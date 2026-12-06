@@ -1,0 +1,17 @@
+{
+  "ui.click": {
+    "sounds": [
+      "krs:ui/click"
+    ]
+  },
+  "ui.module_on": {
+    "sounds": [
+      "krs:ui/module_on"
+    ]
+  },
+  "ui.module_off": {
+    "sounds": [
+      "krs:ui/module_off"
+    ]
+  }
+}

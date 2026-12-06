@@ -358,7 +358,7 @@ public class ModuleManager implements EventListener {
         if (mc.gui.screen() == null) {
             for (Module m : allModules) {
                 if (!m.isLocked() && event.key == m.key && event.action == Keys.PRESS)
-                    m.toggle();
+                    m.toggleByUser();
             }
         }
 

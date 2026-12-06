@@ -6,6 +6,7 @@ import com.instrumentalist.krs.configs.ConfigObject;
 import com.instrumentalist.krs.events.EventManager;
 import com.instrumentalist.krs.events.EventListener;
 import com.instrumentalist.krs.hacks.features.render.Interface;
+import com.instrumentalist.krs.utils.audio.UiSounds;
 import com.instrumentalist.krs.utils.input.Keys;
 
 import java.lang.annotation.ElementType;
@@ -90,6 +91,13 @@ public abstract class Module implements EventListener {
         } finally {
             Interface.reloadSortedModules();
         }
+    }
+
+    public void toggleByUser() {
+        boolean previous = tempEnabled;
+        toggle();
+        if (tempEnabled != previous)
+            UiSounds.playModuleToggle(tempEnabled);
     }
 
     final synchronized void activateInitialState() {

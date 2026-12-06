@@ -554,7 +554,7 @@ public class ModuleRenderable implements Renderable, IMinecraft {
                 if (module.isLocked())
                     continue;
                 if (moduleName.equals(module.moduleName.toLowerCase().replace(" ", ""))) {
-                    module.toggle();
+                    module.toggleByUser();
                     Client.notificationManager.addNotification("Toggle", module.tempEnabled ? "Enabled " + module.moduleName : "Disabled " + module.moduleName);
                     return;
                 }
@@ -814,7 +814,7 @@ public class ModuleRenderable implements Renderable, IMinecraft {
 
     private void renderModuleSettings(Module module) {
         if (!module.isLocked() && imgui.ImGui.checkbox("Toggle Module##" + module.moduleName, module.tempEnabled)) {
-            module.toggle();
+            module.toggleByUser();
         }
 
         if (!module.isLocked() && imgui.ImGui.checkbox("Show on array##" + module.moduleName, module.showOnArray)) {
