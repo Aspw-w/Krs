@@ -192,7 +192,7 @@ public abstract class MinecraftClientMixin implements IMinecraft {
 
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void airPlaceBeforeItemUse(CallbackInfo ci) {
-        if (FastUse.shouldBlockUse() || AutoHeal.shouldBlockUse() || com.instrumentalist.krs.hacks.features.movement.NoSlow.shouldBlockStartUseItem()) {
+        if (FastUse.shouldBlockUse() || AutoHeal.shouldBlockUse()) {
             ci.cancel();
             return;
         }

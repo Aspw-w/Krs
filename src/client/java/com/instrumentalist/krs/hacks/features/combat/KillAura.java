@@ -2,6 +2,19 @@ package com.instrumentalist.krs.hacks.features.combat;
 
 
 
+import java.util.ArrayDeque;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.network.protocol.game.ServerboundContainerClickPacket;
+import net.minecraft.network.protocol.game.ServerboundChatPacket;
+import net.minecraft.network.protocol.game.ServerboundChatCommandPacket;
+import net.minecraft.network.protocol.game.ServerboundAttackPacket;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.client.Minecraft;
+import com.instrumentalist.krs.events.features.MotionEvent;
+import com.instrumentalist.krs.events.features.TickEvent;
 import com.instrumentalist.krs.utils.render.RenderColors;
 import com.instrumentalist.krs.Client;
 import com.instrumentalist.krs.events.features.HandleInputEvent;
@@ -150,8 +163,27 @@ public class KillAura extends Module {
     @Setting
     public static final ListValue autoBlockMode = new ListValue(
             "Auto Block Mode",
-            new String[]{"Vanilla", "Blink1", "Hypixel NCP", "Swap", "Legit", "Interact1", "Interact2", "Basic", "Spoof", "Delayed", "Post Attack", "1.8", "1.8 Full", "No Order"},
+            new String[]{"Vanilla", "Blink1", "Hypixel NCP", "Lag1", "Lag2", "Lag3", "Lag4", "Swap", "Legit", "Interact1", "Interact2", "Basic", "Spoof", "Delayed", "Post Attack", "1.8", "1.8 Full", "No Order"},
             "No Order"
+    );
+
+    @Setting
+    private final IntValue lagBlockTicks = new IntValue(
+            "Lag Block Ticks",
+            1,
+            1,
+            20,
+            () -> autoBlockMode.get().equalsIgnoreCase("lag4")
+    );
+
+    @Setting
+    private final IntValue lagDelay = new IntValue(
+            "Lag Delay",
+            150,
+            50,
+            1000,
+            "ms",
+            () -> autoBlockMode.get().equalsIgnoreCase("lag4")
     );
 
     @Setting
@@ -366,6 +398,8 @@ public class KillAura extends Module {
     private boolean wasBlocking = false;
     private boolean heldLegacyBlock = false;
     public static boolean isBlocking = false;
+    private final TimedBlockHandler timedBlock = new TimedBlockHandler();
+    private boolean timedBlockActive = false;
 
     private static final class TargetCandidate {
         private Entity entity;
@@ -503,6 +537,7 @@ public class KillAura extends Module {
         wasPacketBlocking = false;
 
         reset();
+        timedBlock.reset(autoBlockMode.get().toLowerCase(Locale.ROOT));
     }
 
     @Override
@@ -512,10 +547,31 @@ public class KillAura extends Module {
     @Override
     public void onWorld(WorldEvent event) {
         TargetStrafe.resetSteering();
+        timedBlock.flushDelay();
+    }
+
+    @Override
+    public void onTick(TickEvent event) {
+        timedBlock.releaseDuePackets();
+    }
+
+    @Override
+    public void onMotion(MotionEvent event) {
+        if (event.post)
+            return;
+        String mode = autoBlockMode.get().toLowerCase(Locale.ROOT);
+        if (!TimedBlockHandler.usesMotion(mode))
+            return;
+        boolean shouldBlock = closestEntity != null && timedBlockActive;
+        timedBlock.tick(mode, shouldBlock, lagBlockTicks.get(), lagDelay.get());
     }
 
     @Override
     public void onSendPacket(SendPacketEvent event) {
+        if (timedBlock.handleOutgoing(event.packet, autoBlockMode.get().toLowerCase(Locale.ROOT), closestEntity != null)) {
+            event.cancel();
+            return;
+        }
         if (pendingTeleportSequence != null
                 && !sendingTeleportSequencePacket
                 && event.packet instanceof ServerboundMovePlayerPacket)
@@ -660,6 +716,17 @@ public class KillAura extends Module {
         boolean canAttackTarget = closest.squaredDistance() <= realAttackReachSquared
                 && (canAttackThroughWalls || hasTargetVisibility || canHitVisibleAtRotation);
 
+        if (TimedBlockHandler.isMode(currentAutoBlockMode)) {
+            timedBlockActive = timedBlock.shouldBlock(true, Math.sqrt(closest.squaredDistance()), realTargetReach);
+            if (!TimedBlockHandler.usesMotion(currentAutoBlockMode))
+                timedBlock.tick(currentAutoBlockMode, timedBlockActive, lagBlockTicks.get(), lagDelay.get());
+            if (TimedBlockHandler.LAG_1.equals(currentAutoBlockMode) && canAttackTarget
+                    && ToolUtil.INSTANCE.isSword(mc.player.getMainHandItem()))
+                timedBlock.lag1Swing();
+        } else {
+            timedBlockActive = false;
+        }
+
         if (!autoBlock && wasBlocking || !skipsLegacyUnblock(currentAutoBlockMode) && heldLegacyBlock)
             resetAutoBlock();
 
@@ -730,6 +797,8 @@ public class KillAura extends Module {
         boolean attackReady = legacyAutoBlock && !canHitAtRotation
                 ? isAttackReady(closestEntity)
                 : attackCooldownMath(closestEntity);
+        if (TimedBlockHandler.LAG_1.equals(currentAutoBlockMode))
+            attackReady = timedBlock.lag1AttackReady();
         boolean shieldBreakOnly = false;
         if (!attackReady && canBreakShield(closestEntity)) {
             attackReady = true;
@@ -2365,7 +2434,255 @@ public class KillAura extends Module {
         targetCandidatePoolCursor = 0;
         wasBlinking = false;
         wasBlocking = false;
+        timedBlockActive = false;
+        timedBlock.onNoTarget(autoBlockMode.get().toLowerCase(Locale.ROOT));
 
         isBlocking = false;
+    }
+
+    private static final class TimedBlockHandler {
+        static final String LAG_1 = "lag1";
+        static final String LAG_2 = "lag2";
+        static final String LAG_3 = "lag3";
+        static final String LAG_4 = "lag4";
+
+        private static final long LAG_3_BLOCK_MS = 150L;
+        private static final long LAG_3_DELAY_MS = 200L;
+        private static final long LAG_1_ATTACK_DELAY_MS = 100L;
+
+        private final Minecraft mc = Minecraft.getInstance();
+        private final ArrayDeque<DelayedPacket> delayedPackets = new ArrayDeque<>();
+
+        private boolean autoBlocking;
+        private boolean blinking;
+        private boolean packetDelayActive;
+        private boolean delaying;
+        private boolean forcingUseKey;
+        private long delayMillis;
+        private long blockStartTime;
+        private long lastLag1Attack;
+        private int blockTickCounter;
+
+        private record DelayedPacket(Packet<?> packet, long releaseTime) {
+        }
+
+        static boolean isMode(String mode) {
+            return LAG_1.equals(mode) || LAG_2.equals(mode) || LAG_3.equals(mode) || LAG_4.equals(mode);
+        }
+
+        static boolean usesMotion(String mode) {
+            return LAG_2.equals(mode) || LAG_3.equals(mode);
+        }
+
+        boolean isAutoBlocking() {
+            return autoBlocking;
+        }
+
+        boolean shouldBlock(boolean hasTarget, double targetDistance, float blockRange) {
+            LocalPlayer player = mc.player;
+            return player != null && hasTarget && targetDistance <= blockRange && ToolUtil.INSTANCE.isSword(player.getMainHandItem());
+        }
+
+        void tick(String mode, boolean shouldBlock, int lagBlockTicks, int lagDelayMillis) {
+            if (shouldBlock)
+                doAutoBlock(mode, lagBlockTicks, lagDelayMillis);
+            else
+                unblock(mode);
+            applyUseKey(mode, shouldBlock);
+        }
+
+        void onNoTarget(String mode) {
+            flushDelay();
+            packetDelayActive = false;
+            unblock(mode);
+            applyUseKey(mode, false);
+        }
+
+        void reset(String mode) {
+            onNoTarget(mode);
+            lastLag1Attack = 0L;
+        }
+
+        boolean lag1AttackReady() {
+            long now = System.currentTimeMillis();
+            if (now - lastLag1Attack < LAG_1_ATTACK_DELAY_MS)
+                return false;
+            lastLag1Attack = now;
+            return true;
+        }
+
+        void lag1Swing() {
+            PlayerUtil.INSTANCE.swingHandWithoutPacket(InteractionHand.MAIN_HAND);
+        }
+
+        private void doAutoBlock(String mode, int lagBlockTicks, int lagDelayMillis) {
+            LocalPlayer player = mc.player;
+            if (player == null || mc.gameMode == null)
+                return;
+
+            switch (mode) {
+                case LAG_1 -> {
+                    if (!autoBlocking) {
+                        mc.options.keyUse.setDown(true);
+                        autoBlocking = true;
+                    }
+                }
+                case LAG_2 -> {
+                    if (blockTickCounter == 1) {
+                        blockTickCounter = 0;
+                        return;
+                    }
+                    if (player.isInWater() || player.isInLava()) {
+                        unblock(mode);
+                        return;
+                    }
+                    mc.startUseItem();
+                    stopBlink();
+                    BlinkUtil.INSTANCE.doBlink();
+                    blinking = true;
+                    autoBlocking = true;
+                    blockTickCounter++;
+                }
+                case LAG_3 -> {
+                    if (packetDelayActive) {
+                        if (delaying)
+                            return;
+                        packetDelayActive = false;
+                        autoBlocking = false;
+                    }
+                    if (!autoBlocking) {
+                        mc.startUseItem();
+                        autoBlocking = true;
+                        blockStartTime = System.currentTimeMillis();
+                        return;
+                    }
+                    if (System.currentTimeMillis() - blockStartTime < LAG_3_BLOCK_MS)
+                        return;
+                    mc.gameMode.releaseUsingItem(player);
+                    autoBlocking = false;
+                    startDelay(LAG_3_DELAY_MS);
+                    packetDelayActive = true;
+                }
+                case LAG_4 -> {
+                    if (packetDelayActive) {
+                        unblock(mode);
+                        if (blockTickCounter >= lagDelayMillis / 50.0) {
+                            mc.options.keyUse.setDown(true);
+                            autoBlocking = true;
+                            flushDelay();
+                            packetDelayActive = false;
+                            blockTickCounter = 0;
+                            return;
+                        }
+                        blockTickCounter++;
+                        return;
+                    }
+                    if (blockTickCounter < lagBlockTicks) {
+                        if (!autoBlocking) {
+                            mc.options.keyUse.setDown(true);
+                            autoBlocking = true;
+                        }
+                        blockTickCounter++;
+                        return;
+                    }
+                    unblock(mode);
+                    startDelay(lagDelayMillis);
+                    packetDelayActive = true;
+                    blockTickCounter = 0;
+                }
+                default -> {
+                }
+            }
+        }
+
+        private void unblock(String mode) {
+            LocalPlayer player = mc.player;
+            if (autoBlocking && player != null && ToolUtil.INSTANCE.isSword(player.getMainHandItem())) {
+                if (LAG_1.equals(mode) || LAG_2.equals(mode) || LAG_4.equals(mode))
+                    mc.options.keyUse.setDown(false);
+                else if (mc.gameMode != null)
+                    mc.gameMode.releaseUsingItem(player);
+            }
+
+            if (!packetDelayActive)
+                blockTickCounter = 0;
+            autoBlocking = false;
+            if (blinking) {
+                stopBlink();
+                blinking = false;
+            }
+        }
+
+        private void applyUseKey(String mode, boolean shouldBlock) {
+            boolean press = shouldBlock && (!LAG_4.equals(mode) || blockTickCounter != 1) && !(LAG_4.equals(mode) && packetDelayActive);
+            if (press) {
+                mc.options.keyUse.setDown(true);
+                forcingUseKey = true;
+            } else if (forcingUseKey) {
+                mc.options.keyUse.setDown(false);
+                forcingUseKey = false;
+            }
+        }
+
+        private void stopBlink() {
+            if (!BlinkUtil.INSTANCE.getBlinking())
+                return;
+            BlinkUtil.INSTANCE.sync(true, true);
+            BlinkUtil.INSTANCE.stopBlink();
+        }
+
+        boolean handleOutgoing(Packet<?> packet, String mode, boolean hasTarget) {
+            if (LAG_3.equals(mode) && (packet instanceof ServerboundAttackPacket || packet instanceof ServerboundInteractPacket)
+                    && packetDelayActive) {
+                flushDelay();
+                packetDelayActive = false;
+                return false;
+            }
+
+            if (!delaying)
+                return false;
+
+            if (packet instanceof ServerboundAttackPacket
+                    || packet instanceof ServerboundInteractPacket
+                    || packet instanceof ServerboundContainerClickPacket
+                    || packet instanceof ServerboundContainerClosePacket
+                    || packet instanceof ServerboundChatPacket
+                    || packet instanceof ServerboundChatCommandPacket)
+                return false;
+
+            if ((packet instanceof ServerboundPlayerActionPacket || packet instanceof ServerboundUseItemOnPacket)
+                    && !hasTarget && !LAG_4.equals(mode)) {
+                flushDelay();
+                packetDelayActive = false;
+                return false;
+            }
+
+            delayedPackets.addLast(new DelayedPacket(packet, System.currentTimeMillis() + delayMillis));
+            return true;
+        }
+
+        void releaseDuePackets() {
+            if (!delaying)
+                return;
+            long now = System.currentTimeMillis();
+            while (!delayedPackets.isEmpty() && delayedPackets.peekFirst().releaseTime() <= now)
+                PacketUtil.sendPacketAsSilent(delayedPackets.pollFirst().packet());
+        }
+
+        private void startDelay(long millis) {
+            if (delaying)
+                return;
+            delayedPackets.clear();
+            delayMillis = millis;
+            delaying = true;
+        }
+
+        void flushDelay() {
+            if (!delaying)
+                return;
+            delaying = false;
+            while (!delayedPackets.isEmpty())
+                PacketUtil.sendPacketAsSilent(delayedPackets.pollFirst().packet());
+        }
     }
 }

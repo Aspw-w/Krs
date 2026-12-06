@@ -19,7 +19,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
@@ -37,7 +36,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import com.instrumentalist.krs.utils.input.Keys;
 
-import java.util.ArrayDeque;
 import java.util.Locale;
 
 public class NoSlow extends Module {
@@ -46,13 +44,10 @@ public class NoSlow extends Module {
     private static final BooleanValue items = new BooleanValue("Items", true);
 
     @Setting
-    private static final ListValue mode = new ListValue("Mode", new String[]{"Vanilla", "Hypixel NCP", "Watchdog Legacy", "Prediction", "Grim"}, "Vanilla", items::get);
+    private static final ListValue mode = new ListValue("Mode", new String[]{"Vanilla", "Hypixel NCP", "Watchdog Legacy", "Grim"}, "Vanilla", items::get);
 
     @Setting
     private static final BooleanValue sneak = new BooleanValue("Sneak", false, () -> items.get() && mode.get().equalsIgnoreCase("vanilla"));
-
-    @Setting
-    private static final BooleanValue predictionFoodSprint = new BooleanValue("Food Sprint", true, () -> items.get() && mode.get().equalsIgnoreCase("prediction"));
 
     @Setting
     private static final ListValue grimMode = new ListValue("Grim Mode", new String[]{"2 Tick", "1.19"}, "2 Tick", () -> items.get() && mode.get().equalsIgnoreCase("grim"));
@@ -72,14 +67,6 @@ public class NoSlow extends Module {
     private static int grimUseTicks = 0;
     private static boolean grimSlowdownCancelled = false;
 
-    private static boolean predictionAwaitingReblock = false;
-    private static boolean predictionBlocking = false;
-    private static boolean predictionJustReleased = false;
-    private static boolean predictionBlinking = false;
-    private static boolean predictionReblockPending = false;
-    private static boolean predictionInternalStartUse = false;
-    private static final ArrayDeque<Packet<?>> predictionQueuedPackets = new ArrayDeque<>();
-
     public NoSlow() {
         super("No Slow", ModuleCategory.Movement, Keys.KEY_UNKNOWN, false, true);
     }
@@ -98,15 +85,10 @@ public class NoSlow extends Module {
         lastSneakInputTick = Integer.MIN_VALUE;
         waitingPacket = false;
         resetGrim();
-        stopPredictionBlink();
-        resetPredictionFlags();
     }
 
     @Override
     public void onWorld(WorldEvent event) {
-        predictionQueuedPackets.clear();
-        predictionBlinking = false;
-        resetPredictionFlags();
         resetGrim();
     }
 
@@ -116,10 +98,6 @@ public class NoSlow extends Module {
         if (player == null) return;
 
         if (!items.get()) {
-            if (predictionBlinking || predictionBlocking || predictionAwaitingReblock || predictionReblockPending) {
-                stopPredictionBlink();
-                resetPredictionFlags();
-            }
             resetGrim();
             waitingPacket = false;
             return;
@@ -129,28 +107,6 @@ public class NoSlow extends Module {
             updateGrim(player);
         else
             resetGrim();
-
-        if (!mode.get().equalsIgnoreCase("prediction")) {
-            if (predictionBlinking || predictionBlocking || predictionAwaitingReblock || predictionReblockPending) {
-                stopPredictionBlink();
-                resetPredictionFlags();
-            }
-            return;
-        }
-
-        if (!predictionReblockPending)
-            return;
-
-        predictionInternalStartUse = true;
-        try {
-            mc.startUseItem();
-        } finally {
-            predictionInternalStartUse = false;
-        }
-        predictionBlocking = true;
-        stopPredictionBlink();
-        predictionAwaitingReblock = false;
-        predictionReblockPending = false;
     }
 
     private void updateGrim(LocalPlayer player) {
@@ -208,83 +164,6 @@ public class NoSlow extends Module {
                 || item instanceof CrossbowItem;
     }
 
-    private void handlePredictionMotion(MotionEvent event, LocalPlayer player) {
-        if (!event.post)
-            event.callInPost = true;
-
-        if (!shouldPredictionBlock(player)) {
-            resetPredictionState(player);
-            return;
-        }
-
-        if (event.post) {
-            if (predictionAwaitingReblock) {
-                predictionReblockPending = true;
-            } else if (predictionJustReleased) {
-                predictionAwaitingReblock = true;
-                predictionJustReleased = false;
-            }
-            return;
-        }
-
-        if (predictionAwaitingReblock) {
-            predictionReblockPending = true;
-            return;
-        }
-
-        predictionReblockPending = false;
-        predictionBlinking = true;
-        if (mc.gameMode != null)
-            mc.gameMode.releaseUsingItem(player);
-        predictionBlocking = false;
-        predictionJustReleased = true;
-    }
-
-    private static void resetPredictionState(LocalPlayer player) {
-        predictionReblockPending = false;
-        stopPredictionBlink();
-        if (predictionBlocking) {
-            if (mc.gameMode != null)
-                mc.gameMode.releaseUsingItem(player);
-            predictionBlocking = false;
-        }
-    }
-
-    private static void resetPredictionFlags() {
-        predictionAwaitingReblock = false;
-        predictionBlocking = false;
-        predictionJustReleased = false;
-        predictionReblockPending = false;
-        predictionInternalStartUse = false;
-    }
-
-    private static void stopPredictionBlink() {
-        if (!predictionBlinking)
-            return;
-
-        predictionBlinking = false;
-        while (!predictionQueuedPackets.isEmpty())
-            PacketUtil.sendPacketAsSilent(predictionQueuedPackets.pollFirst());
-    }
-
-    private static boolean shouldPredictionBlock(LocalPlayer player) {
-        return ToolUtil.INSTANCE.isSword(player.getMainHandItem()) && mc.options.keyUse.isDown();
-    }
-
-    private static boolean shouldPredictionNoSlow(LocalPlayer player) {
-        return shouldPredictionBlock(player)
-                || ToolUtil.INSTANCE.isSword(player.getMainHandItem()) && (player.isUsingItem() || predictionBlocking);
-    }
-
-    public static boolean shouldBlockStartUseItem() {
-        var player = mc.player;
-        return player != null
-                && !predictionInternalStartUse
-                && isItemsActive()
-                && mode.get().equalsIgnoreCase("prediction")
-                && ToolUtil.INSTANCE.isSword(player.getMainHandItem());
-    }
-
     @Override
     public void onEnable() {
     }
@@ -293,11 +172,6 @@ public class NoSlow extends Module {
     public void onMotion(MotionEvent event) {
         var player = mc.player;
         if (player == null || !items.get()) return;
-
-        if (mode.get().equalsIgnoreCase("prediction")) {
-            handlePredictionMotion(event, player);
-            return;
-        }
 
         if (mode.get().equalsIgnoreCase("hypixel ncp") && !ToolUtil.INSTANCE.isSword(player.getMainHandItem()) && player.isUsingItem() && player.onGround())
             event.y += player.tickCount % 2 == 0 ? 0.03 : 1E-5;
@@ -341,12 +215,6 @@ public class NoSlow extends Module {
         if (player == null || !items.get()) return;
 
         var packet = event.packet;
-        if (predictionBlinking && mode.get().equalsIgnoreCase("prediction")) {
-            event.cancel();
-            predictionQueuedPackets.addLast(packet);
-            return;
-        }
-
         ItemStack mainHandItem = player.getMainHandItem();
 
         if (mode.get().equalsIgnoreCase("hypixel ncp") && MovementUtil.fallTicks < 2 && isHypixelUseItem(mainHandItem)) {
@@ -374,12 +242,6 @@ public class NoSlow extends Module {
             updateWeb();
 
         if (!items.get()) return;
-
-        if (mode.get().equalsIgnoreCase("prediction")
-                && predictionFoodSprint.get()
-                && player.isUsingItem()
-                && player.getUseItem().has(DataComponents.FOOD))
-            player.setSprinting(true);
 
         if (mode.get().equalsIgnoreCase("hypixel ncp") && waitingPacket && !player.isUsingItem())
             waitingPacket = false;
@@ -421,10 +283,6 @@ public class NoSlow extends Module {
                 return shouldNoSlowSneak() || shouldNoSlowUseItem();
             case "hypixel ncp", "watchdog legacy":
                 return shouldNoSlowUseItem();
-            case "prediction": {
-                var player = mc.player;
-                return player != null && shouldPredictionNoSlow(player);
-            }
             case "grim": {
                 var player = mc.player;
                 return player != null && isGrimNoSlowItem(player) && !ToolUtil.INSTANCE.isSword(player.getMainHandItem());
@@ -438,8 +296,6 @@ public class NoSlow extends Module {
         if (player == null || !isItemsActive())
             return false;
 
-        if (mode.get().equalsIgnoreCase("prediction"))
-            return shouldPredictionNoSlow(player);
         if (mode.get().equalsIgnoreCase("grim"))
             return grimSlowdownCancelled && player.isUsingItem();
 
