@@ -73,7 +73,7 @@ public class ModuleManager implements EventListener {
                 new InventoryMove(), new Jesus(), new NoSlow(), new LongJump(), new ChestStealer(), new FastLadder(), new InvManager(), new NoFall(),
                 new Sprint(), new ThunderDetector(), new KillEffect(), new Trails(), new NoRender(), new Camera(), new Breaker(), new CivBreak(),
                 new Timer(), new Nuker(), new NoteBot(), new Xray(), new CaveFinder(), new Scaffold(), new Blink(), new ExploitPatcher(),
-                new FullBright(), new DisablerModule(), new OldHitting(), new Freecam(), new Capes(), new MurdererDetector(), new PathFinder(),
+                new FullBright(), new DisablerModule(), new OldHitting(), new ItemPhysics(), new Freecam(), new Capes(), new MurdererDetector(), new PathFinder(),
                 new FastBreak(), new EntityDesync(), new Step(), new AntiVoid(), new AutoFish(), new AlwaysRiptide(), new WorldTime(),
                 new ChatCommands(), new ServerRotations(), new PluginsDetector(), new NameTags(), new ESP(), new MovementFix(), 
                 new AntiCheatDetector(), new HackerDetector(), new WidelyPutin(), new Imposter(), new CustomModel(), new Stalker(),
