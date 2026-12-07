@@ -131,6 +131,16 @@ public abstract class PlayerEntityRendererMixin implements IMinecraft {
     }
 
     @Inject(method = "extractRenderState(Lnet/minecraft/world/entity/Avatar;Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;F)V", at = @At("RETURN"))
+    private void forceCustomCape(Avatar avatar, AvatarRenderState state, float f, CallbackInfo info) {
+        if (avatar != mc.player || !Capes.isCustomCapeActive())
+            return;
+
+        state.skin = Capes.applyCustomCape(state.skin);
+        if (state.skin.cape() != null && Capes.isCapeEnabledLocally())
+            state.showCape = true;
+    }
+
+    @Inject(method = "extractRenderState(Lnet/minecraft/world/entity/Avatar;Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;F)V", at = @At("RETURN"))
     private void clientSideRotations(Avatar avatar, AvatarRenderState state, float f, CallbackInfo info) {
         ((IEntityRenderState) state).client$setEntity(avatar);
 

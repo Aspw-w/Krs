@@ -26,6 +26,7 @@ import net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderS
 import net.minecraft.client.renderer.state.level.PlayerRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import com.instrumentalist.krs.utils.render.FirstPersonItemOverrides;
+import com.instrumentalist.krs.utils.render.FirstPersonItemScale;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
@@ -44,7 +45,6 @@ public abstract class HeldItemRendererMixin implements IMinecraft {
     private void applyFirstPersonItem(PoseStack matrices, HumanoidArm arm, float equipProgress, float swingProgress) {
         int direction = arm == HumanoidArm.RIGHT ? 1 : -1;
         float realEquipProgress = equipProgress;
-        float sizeModifier = getItemModelScale();
 
         if (Camera.shouldSkipEquipAnimation())
             realEquipProgress = 0f;
@@ -52,8 +52,6 @@ public abstract class HeldItemRendererMixin implements IMinecraft {
         matrices.translate(direction * 0.56F, -0.52F, -0.71999997F);
         matrices.translate(0.0F, realEquipProgress * -0.6F, 0.0F);
         this.applyCustomItemPosition(matrices, arm);
-        if (sizeModifier != 1.0F)
-            matrices.scale(sizeModifier, sizeModifier, sizeModifier);
         matrices.translate(direction * -0.1F, 0.08F, 0.0F);
         matrices.rotate(Axis.YP.rotationDegrees(direction * 45.0F));
         float swingYaw = Mth.sin(swingProgress * swingProgress * (float) Math.PI);
@@ -168,15 +166,12 @@ public abstract class HeldItemRendererMixin implements IMinecraft {
     @Unique
     private void applyLeakedAnimation(PoseStack matrices, HumanoidArm arm, float equipProgress, float swingProgress) {
         int direction = arm == HumanoidArm.RIGHT ? 1 : -1;
-        float sizeModifier = getItemModelScale();
         float swing = Mth.sin(Mth.sqrt(swingProgress) * (float) Math.PI);
         float realEquipProgress = Camera.shouldSkipEquipAnimation() ? 0.0F : equipProgress;
 
         matrices.translate(direction * 0.56F, -0.52F, -0.72F);
         matrices.translate(0.0F, realEquipProgress * 0.5F * -0.6F, 0.0F);
         this.applyCustomItemPosition(matrices, arm);
-        if (sizeModifier != 1.0F)
-            matrices.scale(sizeModifier, sizeModifier, sizeModifier);
 
         matrices.rotate(Axis.YP.rotationDegrees(direction * 77.0F));
         matrices.rotate(Axis.ZP.rotationDegrees(direction * -10.0F));
@@ -289,7 +284,6 @@ public abstract class HeldItemRendererMixin implements IMinecraft {
     @Unique
     private void applyHeldSpinAnimation(PoseStack matrices, HumanoidArm arm, float equipProgress, float swingProgress) {
         int direction = arm == HumanoidArm.RIGHT ? 1 : -1;
-        float sizeModifier = getItemModelScale();
         float realEquipProgress = Camera.shouldSkipEquipAnimation() ? 0.0F : equipProgress;
         float tipOffset = 0.4375F * 0.68F;
         float thrust = Mth.sin(Mth.sqrt(swingProgress) * (float) Math.PI);
@@ -298,8 +292,6 @@ public abstract class HeldItemRendererMixin implements IMinecraft {
         matrices.translate(0.0F, realEquipProgress * -0.45F, 0.0F);
         matrices.translate(direction * -0.08F * thrust, 0.04F * thrust, -0.36F * thrust);
         this.applyCustomItemPosition(matrices, arm);
-        if (sizeModifier != 1.0F)
-            matrices.scale(sizeModifier, sizeModifier, sizeModifier);
 
         matrices.rotate(Axis.YP.rotationDegrees(direction * (22.0F - thrust * 8.0F)));
         matrices.rotate(Axis.XP.rotationDegrees(25.0F - thrust * 10.0F));
@@ -379,7 +371,6 @@ public abstract class HeldItemRendererMixin implements IMinecraft {
             ci.cancel();
 
         float realEquipProgress = equipProgress;
-        float sizeModifier = getItemModelScale();
 
         if (Camera.shouldSkipEquipAnimation())
             realEquipProgress = 0f;
@@ -387,8 +378,6 @@ public abstract class HeldItemRendererMixin implements IMinecraft {
         int i = arm == HumanoidArm.RIGHT ? 1 : -1;
         matrices.translate((float)i * 0.56F, -0.52F + realEquipProgress * -0.6F, -0.72F);
         this.applyCustomItemPosition(matrices, arm);
-        if (sizeModifier != 1.0F)
-            matrices.scale(sizeModifier, sizeModifier, sizeModifier);
     }
 
     @Unique
@@ -486,6 +475,7 @@ public abstract class HeldItemRendererMixin implements IMinecraft {
         if (player == null)
             return;
 
+        FirstPersonItemScale.set(getItemModelScale());
         boolean bl = hand == InteractionHand.MAIN_HAND;
         boolean animationBlocking = OldHitting.shouldBlock();
         boolean substituteMainHand = animationBlocking && shouldSubstituteBlockingMainHand(player, hand);
@@ -529,12 +519,10 @@ public abstract class HeldItemRendererMixin implements IMinecraft {
                         this.applyFirstPersonDisplayTransform(matrices, arm);
                     }
 
-                    float blockingItemScale = Mth.clamp(1.0F + OldHitting.itemSize.get(), 0.1F, 3.0F);
-                    if (blockingItemScale != 1.0F)
-                        matrices.scale(blockingItemScale, blockingItemScale, blockingItemScale);
-
+                    FirstPersonItemScale.set(getItemModelScale() * Mth.clamp(1.0F + OldHitting.itemSize.get(), 0.1F, 3.0F));
                     state.mainHandRenderState.submit(matrices, submitter, light, OverlayTexture.NO_OVERLAY, 0);
                 } finally {
+                    FirstPersonItemScale.reset();
                     matrices.popPose();
                 }
             }
@@ -562,6 +550,14 @@ public abstract class HeldItemRendererMixin implements IMinecraft {
                 matrices.popPose();
             }
         }
+
+        if (ci.isCancelled())
+            FirstPersonItemScale.reset();
+    }
+
+    @Inject(method = "submitArmWithItem", at = @At("RETURN"))
+    private void resetFirstPersonItemScale(PlayerRenderState playerState, FirstPersonHandsAndItemsRenderState state, float tickDelta, float pitch, InteractionHand hand, float swingProgress, ItemStack item, float equipProgress, PoseStack matrices, SubmitNodeCollector submitter, int light, CallbackInfo ci) {
+        FirstPersonItemScale.reset();
     }
 
     @Unique
@@ -601,7 +597,7 @@ public abstract class HeldItemRendererMixin implements IMinecraft {
 
     @Unique
     private boolean shouldUseCustomEquipOffset() {
-        return Camera.shouldSkipEquipAnimation() || ModuleManager.getModuleState(Camera.class) && (getItemModelScale() != 1.0F || hasCustomItemPosition());
+        return Camera.shouldSkipEquipAnimation() || ModuleManager.getModuleState(Camera.class) && hasCustomItemPosition();
     }
 
     @Unique

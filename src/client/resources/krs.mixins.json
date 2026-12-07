@@ -80,6 +80,8 @@
     "LightningBoltMixin",
     "LivingEntityAccessor",
     "ItemCooldownsMixin",
+    "ItemEntityRendererMixin",
+    "ItemTransformMixin",
     "LivingEntityMixin",
     "LivingEntityRendererMixin",
     "LocalPlayerInputAccessor",
