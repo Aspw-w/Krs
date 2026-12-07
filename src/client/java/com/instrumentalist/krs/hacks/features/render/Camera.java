@@ -20,10 +20,7 @@ import net.minecraft.util.Mth;
 
 public class Camera extends Module {
     @Setting
-    public static final BooleanValue freeLook = new BooleanValue("Free Look", true);
-
-    @Setting
-    private final KeyBindValue freeLookKey = new KeyBindValue("Free Look Key (Bind config)", Keys.KEY_UNKNOWN, freeLook::get, KeyBindValue.ConfigStorage.BIND_CONFIG);
+    private final KeyBindValue freeLookKey = new KeyBindValue("Free Look Key (Bind config)", Keys.KEY_UNKNOWN, KeyBindValue.ConfigStorage.BIND_CONFIG);
 
     @Setting
     public static final BooleanValue skipFrontView = new BooleanValue("Skip Front View", false);
@@ -123,7 +120,7 @@ public class Camera extends Module {
         int key = freeLookKey.get();
         if (key == Keys.KEY_UNKNOWN || event.key != key) return;
 
-        if (event.action == Keys.PRESS && !freeLooking && freeLook.get() && mc.player != null && mc.gui.screen() == null)
+        if (event.action == Keys.PRESS && !freeLooking && mc.player != null && mc.gui.screen() == null)
             startFreeLook();
         else if (event.action == Keys.RELEASE)
             stopFreeLook();
