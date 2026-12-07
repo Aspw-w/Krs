@@ -176,7 +176,7 @@ public class Interface extends Module {
     @Setting
     private static final BooleanValue tabGui = new BooleanValue(
             "TabGui",
-            true
+            false
     );
 
     @Setting
@@ -200,7 +200,7 @@ public class Interface extends Module {
     @Setting
     private static final BooleanValue playerList = new BooleanValue(
             "Players",
-            true
+            false
     );
 
     @Setting
@@ -218,43 +218,43 @@ public class Interface extends Module {
     @Setting
     private static final BooleanValue styledScoreboard = new BooleanValue(
             "Scoreboard",
-            true
+            false
     );
 
     @Setting
     private static final BooleanValue styledChat = new BooleanValue(
             "Chat",
-            true
+            false
     );
 
     @Setting
     private static final BooleanValue styledTabList = new BooleanValue(
             "Tab List",
-            true
+            false
     );
 
     @Setting
     private static final BooleanValue styledBossBar = new BooleanValue(
             "Boss Bar",
-            true
+            false
     );
 
     @Setting
     private static final BooleanValue styledHotbar = new BooleanValue(
             "Hotbar",
-            true
+            false
     );
 
     @Setting
     private static final BooleanValue styledTitle = new BooleanValue(
             "Title",
-            true
+            false
     );
 
     @Setting
     private static final BooleanValue styledActionBar = new BooleanValue(
             "Action Bar",
-            true
+            false
     );
 
     public static boolean styleActionBar() {
@@ -264,7 +264,7 @@ public class Interface extends Module {
     @Setting
     private static final BooleanValue styledDebugScreen = new BooleanValue(
             "Debug Screen",
-            true
+            false
     );
 
     public static boolean styleDebugScreen() {
@@ -274,7 +274,7 @@ public class Interface extends Module {
     @Setting
     private static final BooleanValue styledToasts = new BooleanValue(
             "Toasts",
-            true
+            false
     );
 
     public static boolean styleToasts() {

@@ -46,10 +46,13 @@ public class CivBreak extends Module {
     @Setting
     private static final BooleanValue rotations = new BooleanValue("Rotations", true);
 
+    @Setting
+    private static final BooleanValue showBlockHighlight = new BooleanValue("Block Highlight", false);
+
     private static boolean wasBreaking = false;
 
     private final MSTimer rotateTimer = new MSTimer();
-    private final BlockHighlight blockHighlight = new BlockHighlight(RenderColors.CIV_BREAK);
+    private final BlockHighlight blockHighlight = new BlockHighlight(RenderColors.CIV_BREAK).visibleWhen(() -> showBlockHighlight.get());
     private int originalSlot = -1;
     private BlockPos pos = null;
     private Direction direction = null;

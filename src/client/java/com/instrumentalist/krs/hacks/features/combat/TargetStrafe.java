@@ -472,7 +472,7 @@ public final class TargetStrafe implements IMinecraft {
     static void render(Render3DEvent event) {
         Entity target = KillAura.closestEntity;
         double radius = KillAura.strafeDistance.get();
-        if (!KillAura.targetStrafe.get() || mc.player == null || mc.level == null || target == null || !target.isAlive()
+        if (!KillAura.targetStrafe.get() || !KillAura.strafeRing.get() || mc.player == null || mc.level == null || target == null || !target.isAlive()
                 || radius < MIN_ORBIT_RADIUS || !shouldDoStrafe()) {
             PathLines.hide(ORBIT_LINE, ORBIT_LINE);
             return;

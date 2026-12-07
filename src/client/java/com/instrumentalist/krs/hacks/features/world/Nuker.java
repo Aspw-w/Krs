@@ -45,7 +45,10 @@ public class Nuker extends Module {
     private static final BooleanValue rotations = new BooleanValue("Rotations", true, singleBlock::get);
 
     @Setting
-    private static final IntValue nukeSpeed = new IntValue("Nuke Speed", 10, 1, 10, () -> !singleBlock.get());
+    private static final BooleanValue delay = new BooleanValue("Delay", false, () -> !singleBlock.get());
+
+    @Setting
+    private static final IntValue nukeSpeed = new IntValue("Nuke Speed", 10, 1, 10, () -> !singleBlock.get() && delay.get());
 
     @Setting
     private static final ListValue swingOrderMode = new ListValue("Swing Order Mode", new String[]{"Normal", "Packet", "No Order"}, "Packet");
@@ -53,10 +56,13 @@ public class Nuker extends Module {
     @Setting
     private static final BooleanValue noteBlockOnly = new BooleanValue("Note Block Only", false);
 
+    @Setting
+    private static final BooleanValue showBlockHighlight = new BooleanValue("Block Highlight", false);
+
     private static boolean wasBreaking = false;
 
     private final MSTimer nukeTimer = new MSTimer();
-    private final BlockHighlight blockHighlight = new BlockHighlight(0.45f, RenderColors.NUKER);
+    private final BlockHighlight blockHighlight = new BlockHighlight(0.45f, RenderColors.NUKER).visibleWhen(() -> showBlockHighlight.get());
     private BlockPos currentBlock = null;
     private final ArrayDeque<BlockPos> blockQueue = new ArrayDeque<>(256);
     private final ArrayList<BlockPos> potentialBlocks = new ArrayList<>(256);
@@ -186,7 +192,7 @@ public class Nuker extends Module {
         blockQueue.clear();
         blockQueue.addAll(potentialBlocks);
 
-        if (!nukeTimer.hasTimePassed(1000L / (nukeSpeed.get() + 3)))
+        if (delay.get() && !nukeTimer.hasTimePassed(1000L / (nukeSpeed.get() + 3)))
             return;
 
         boolean handledBlock = false;
@@ -291,7 +297,7 @@ public class Nuker extends Module {
         if (breaking) {
             selectBestTool(player, current);
 
-            if (single || nukeTimer.hasTimePassed(1000L / (nukeSpeed.get() + 3))) {
+            if (single || !delay.get() || nukeTimer.hasTimePassed(1000L / (nukeSpeed.get() + 3))) {
                 PlayerUtil.INSTANCE.destroyBlock(hitResult, swingOrderMode.get());
                 nukeTimer.reset();
             }

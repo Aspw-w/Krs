@@ -59,8 +59,8 @@ public abstract class QueuedMiner extends Module {
     protected QueuedMiner(String name, Color accent) {
         super(name, ModuleCategory.Dev, Keys.KEY_UNKNOWN, false, true);
         this.accent = accent;
-        this.queueHighlight = new BlockHighlight(0.2f, RenderColors.withAlpha(accent, 95));
-        this.targetHighlight = new BlockHighlight(0.25f, accent);
+        this.queueHighlight = new BlockHighlight(0.2f, RenderColors.withAlpha(accent, 95)).visibleWhen(this::blockHighlight);
+        this.targetHighlight = new BlockHighlight(0.25f, accent).visibleWhen(this::blockHighlight);
         MINERS.removeIf(miner -> miner.getClass() == getClass());
         MINERS.add(this);
     }
@@ -68,6 +68,8 @@ public abstract class QueuedMiner extends Module {
     protected abstract float range();
 
     protected abstract boolean rotations();
+
+    protected abstract boolean blockHighlight();
 
     protected abstract int instantBlocksPerTick();
 

@@ -32,6 +32,9 @@ public class TunnelMiner extends QueuedMiner {
     @Setting
     private final IntValue instantSpeed = new IntValue("Instant Blocks/Tick", 4, 1, 16);
 
+    @Setting
+    private final BooleanValue showBlockHighlight = new BooleanValue("Block Highlight", false);
+
     public TunnelMiner() {
         super("Tunnel Miner", RenderColors.TUNNEL_MINER);
     }
@@ -39,6 +42,11 @@ public class TunnelMiner extends QueuedMiner {
     @Override
     protected float range() {
         return range.get();
+    }
+
+    @Override
+    protected boolean blockHighlight() {
+        return showBlockHighlight.get();
     }
 
     @Override

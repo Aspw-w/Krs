@@ -56,12 +56,15 @@ public class Breaker extends Module {
     @Setting
     private static final BooleanValue autoWhitelist = new BooleanValue("Auto Whitelist", false);
 
+    @Setting
+    private static final BooleanValue showBlockHighlight = new BooleanValue("Block Highlight", true);
+
     private static boolean wasBreaking = false;
 
     private int hypTick = 0;
     private BlockPos cachedBedPos = null;
     private BlockPos cachedSecondPos = null;
-    private final BlockHighlight blockHighlight = new BlockHighlight(RenderColors.BREAKER);
+    private final BlockHighlight blockHighlight = new BlockHighlight(RenderColors.BREAKER).visibleWhen(() -> showBlockHighlight.get());
     private int originalSlot = -1;
     private boolean progress = false;
     private boolean secondProgress = false;

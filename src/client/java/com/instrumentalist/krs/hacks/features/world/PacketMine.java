@@ -28,8 +28,11 @@ public class PacketMine extends Module {
     @Setting
     private final BooleanValue bestTool = new BooleanValue("Best Tool", true);
 
+    @Setting
+    private final BooleanValue showBlockHighlight = new BooleanValue("Block Highlight", false);
+
     private final PacketBreaker breaker = new PacketBreaker();
-    private final BlockHighlight highlight = new BlockHighlight(0.3f, RenderColors.PACKET_MINE);
+    private final BlockHighlight highlight = new BlockHighlight(0.3f, RenderColors.PACKET_MINE).visibleWhen(() -> showBlockHighlight.get());
 
     public PacketMine() {
         super("Packet Mine", ModuleCategory.World, Keys.KEY_UNKNOWN, false, true);

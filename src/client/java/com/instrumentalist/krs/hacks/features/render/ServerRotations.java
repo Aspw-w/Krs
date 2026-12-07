@@ -28,16 +28,16 @@ import static org.lwjgl.nanovg.NanoVG.nvgMoveTo;
 
 public class ServerRotations extends Module {
     @Setting
-    public static final BooleanValue vanillaBody = new BooleanValue("Vanilla Body", true);
+    public static final BooleanValue vanillaBody = new BooleanValue("Vanilla Body", false);
 
     @Setting
-    public static final BooleanValue capeMovementCorrection = new BooleanValue("Cape Movement Correction", true);
+    public static final BooleanValue capeMovementCorrection = new BooleanValue("Cape Movement Correction", false);
 
     @Setting
-    public static final BooleanValue headInterpolation = new BooleanValue("Head Interpolation", true);
+    public static final BooleanValue headInterpolation = new BooleanValue("Head Interpolation", false);
 
     @Setting
-    public static final BooleanValue firstPersonIndicator = new BooleanValue("First Person Indicator", true);
+    public static final BooleanValue firstPersonIndicator = new BooleanValue("First Person Indicator", false);
 
     private static final float ARROW_RADIUS = 28f;
 

@@ -2,6 +2,7 @@ package com.instrumentalist.krs.hacks.features.player;
 
 
 
+import com.instrumentalist.krs.utils.value.BooleanValue;
 import com.instrumentalist.krs.utils.render.RenderColors;
 import com.instrumentalist.krs.events.features.*;
 import com.instrumentalist.krs.hacks.Module;
@@ -27,6 +28,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 public class Stalker extends Module {
+
+    @Setting
+    private static final BooleanValue lines = new BooleanValue("Lines", false);
 
     public Stalker() {
         super("Stalker", ModuleCategory.Player, Keys.KEY_UNKNOWN, false, true);
@@ -78,7 +82,8 @@ public class Stalker extends Module {
             ArrayList<Vec3> paths = MainPathFinder.computePath(mc.player.position(), currentTarget.position());
             if (paths == null || paths.isEmpty()) return;
 
-            PathLines.show(this, mc.player.position(), paths, RenderColors.STALKER);
+            if (lines.get())
+                PathLines.show(this, mc.player.position(), paths, RenderColors.STALKER);
 
             for (Vec3 path : paths) {
                 PacketUtil.sendPacket(new ServerboundMovePlayerPacket.Pos(path.x, path.y, path.z, true, mc.player.horizontalCollision));

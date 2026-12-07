@@ -248,6 +248,13 @@ public class KillAura extends Module {
     );
 
     @Setting
+    private final BooleanValue targetPredictionLines = new BooleanValue(
+            "Target Prediction Lines",
+            false,
+            targetPrediction::get
+    );
+
+    @Setting
     private final BooleanValue shieldBreaker = new BooleanValue(
             "Shield Breaker",
             false
@@ -347,6 +354,13 @@ public class KillAura extends Module {
     );
 
     @Setting
+    private final BooleanValue tpLines = new BooleanValue(
+            "TP Lines",
+            false,
+            () -> tpReach.get() || randomTp.get()
+    );
+
+    @Setting
     private final TextValue preferTargetId = new TextValue("Prefer Target ID", "1zun4");
 
     @Setting
@@ -360,6 +374,9 @@ public class KillAura extends Module {
 
     @Setting
     public static final BooleanValue strafeTargetPrediction = new BooleanValue("Strafe Target Prediction", true, targetStrafe::get);
+
+    @Setting
+    public static final BooleanValue strafeRing = new BooleanValue("Strafe Ring", false, targetStrafe::get);
 
     public static Entity closestEntity = null;
     private static final Object PREDICTION_LINE = new Object();
@@ -1969,7 +1986,8 @@ public class KillAura extends Module {
         }
 
         sequence.pathTarget = goStep.target();
-        PathLines.show(this, goStep.target(), from, path, RenderColors.KILL_AURA_TELEPORT);
+        if (tpLines.get())
+            PathLines.show(this, goStep.target(), from, path, RenderColors.KILL_AURA_TELEPORT);
         sequence.totalMovePackets += path.size() - plannedCount;
         for (int i = 0; i < path.size(); i++)
             sequence.steps.add(sequence.nextStep + i, new TeleportMoveStep(path.get(i)));
@@ -1993,7 +2011,8 @@ public class KillAura extends Module {
             return true;
         }
 
-        PathLines.show(this, sequence.pathTarget != null ? sequence.pathTarget : this, sequence.lastSentPosition, path, RenderColors.KILL_AURA_TELEPORT);
+        if (tpLines.get())
+            PathLines.show(this, sequence.pathTarget != null ? sequence.pathTarget : this, sequence.lastSentPosition, path, RenderColors.KILL_AURA_TELEPORT);
 
         for (Vec3 position : path) {
             if (!lastTick && sequence.sentMovePackets >= movePacketTarget)
@@ -2100,7 +2119,7 @@ public class KillAura extends Module {
         TargetStrafe.render(event);
 
         Entity target = closestEntity;
-        if (!targetPrediction.get() || target == null || mc.player == null || mc.level == null || target.isRemoved() || !target.isAlive()) {
+        if (!targetPrediction.get() || !targetPredictionLines.get() || target == null || mc.player == null || mc.level == null || target.isRemoved() || !target.isAlive()) {
             PathLines.hide(this, PREDICTION_LINE);
             return;
         }
@@ -2276,7 +2295,8 @@ public class KillAura extends Module {
                 return;
 
             if (resolvedPath != null) {
-                PathLines.show(this, target, mc.player.position(), resolvedPath.positions(), RenderColors.KILL_AURA_TELEPORT);
+                if (tpLines.get())
+                    PathLines.show(this, target, mc.player.position(), resolvedPath.positions(), RenderColors.KILL_AURA_TELEPORT);
                 for (Vec3 path : resolvedPath.positions()) {
                     PacketUtil.sendPacket(new ServerboundMovePlayerPacket.Pos(path.x, path.y, path.z, tpOnGroundPacket.get(), mc.player.horizontalCollision));
                 }
@@ -2293,7 +2313,8 @@ public class KillAura extends Module {
                     ? resolvedPath.arrivalPosition()
                     : resolvedPath.positions().getLast();
             ArrayList<Vec3> returnPath = resolveReturnPath(lastSent, mc.player.position());
-            PathLines.show(this, target, lastSent, returnPath, RenderColors.KILL_AURA_TELEPORT);
+            if (tpLines.get())
+                PathLines.show(this, target, lastSent, returnPath, RenderColors.KILL_AURA_TELEPORT);
             for (Vec3 path : returnPath) {
                 PacketUtil.sendPacket(new ServerboundMovePlayerPacket.Pos(
                         path.x,

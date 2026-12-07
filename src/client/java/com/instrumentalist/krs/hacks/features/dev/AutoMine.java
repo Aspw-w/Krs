@@ -36,9 +36,12 @@ public class AutoMine extends Module {
     @Setting
     private final BooleanValue pauseWhileSneaking = new BooleanValue("Pause While Sneaking", true);
 
+    @Setting
+    private final BooleanValue showBlockHighlight = new BooleanValue("Block Highlight", false);
+
     private static boolean mining;
 
-    private final BlockHighlight highlight = new BlockHighlight(0.2f, RenderColors.AUTO_MINE);
+    private final BlockHighlight highlight = new BlockHighlight(0.2f, RenderColors.AUTO_MINE).visibleWhen(() -> showBlockHighlight.get());
     private BlockPos current;
     private int originalSlot = -1;
     private boolean stopping;

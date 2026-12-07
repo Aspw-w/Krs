@@ -26,7 +26,7 @@ public class OldHitting extends Module {
     public static final ListValue mode = new ListValue("Mode", new String[]{"Vanilla", "Push", "Dash", "Swang", "Swank", "Swonk", "Ethr", "Spin", "Held Spin", "Leaked"}, "Vanilla");
 
     @Setting
-    private static final ListValue thirdPersonMode = new ListValue("Third Person Mode", new String[]{"Vanilla", "Legacy Vanilla"}, "Legacy Vanilla");
+    private static final ListValue thirdPersonMode = new ListValue("Third Person Mode", new String[]{"Vanilla", "Legacy Vanilla"}, "Vanilla");
 
     @Setting
     public static final FloatValue itemSize = new FloatValue("Item Size", 0f, -2f, 2f);

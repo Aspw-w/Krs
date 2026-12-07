@@ -54,6 +54,9 @@ public class Harvester extends QueuedMiner {
     @Setting
     private final IntValue instantSpeed = new IntValue("Instant Blocks/Tick", 4, 1, 16);
 
+    @Setting
+    private final BooleanValue showBlockHighlight = new BooleanValue("Block Highlight", false);
+
     private final LinkedHashMap<BlockPos, Replant> pendingReplants = new LinkedHashMap<>();
     private int scanCooldown;
 
@@ -77,6 +80,11 @@ public class Harvester extends QueuedMiner {
     @Override
     protected float range() {
         return range.get();
+    }
+
+    @Override
+    protected boolean blockHighlight() {
+        return showBlockHighlight.get();
     }
 
     @Override

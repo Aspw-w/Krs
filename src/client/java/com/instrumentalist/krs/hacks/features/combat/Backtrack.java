@@ -14,6 +14,7 @@ import com.instrumentalist.krs.utils.packet.PacketUtil;
 import com.instrumentalist.krs.utils.packet.ServerPositionTracker;
 import com.instrumentalist.krs.utils.render.PathLines;
 import com.instrumentalist.krs.utils.render.RenderUtil;
+import com.instrumentalist.krs.utils.value.BooleanValue;
 import com.instrumentalist.krs.utils.value.IntValue;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
@@ -43,6 +44,9 @@ public class Backtrack extends Module {
 
     @Setting
     private final IntValue trackDelay = new IntValue("Track Delay", 200, 0, 2000, "ms");
+
+    @Setting
+    private final BooleanValue lines = new BooleanValue("Lines", false);
 
     private final ArrayDeque<Packet<?>> storagePackets = new ArrayDeque<>();
     private final ArrayDeque<EntityPacketLoc> storageEntityMove = new ArrayDeque<>();
@@ -88,8 +92,11 @@ public class Backtrack extends Module {
 
     @Override
     public void onRender3D(Render3DEvent event) {
-        if (mc.player == null || mc.level == null)
+        if (mc.player == null || mc.level == null || !lines.get()) {
+            PathLines.hide(this, TARGET_LINE);
+            PathLines.hide(this, SELF_LINE);
             return;
+        }
 
         Entity target = lastAttackedEntity;
         Vec3 serverTarget = needFreeze && target != null ? getTrackedPosition(target) : null;

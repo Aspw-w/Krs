@@ -48,9 +48,12 @@ public class CityBreaker extends Module {
     @Setting
     private final BooleanValue rotations = new BooleanValue("Rotations", false);
 
+    @Setting
+    private final BooleanValue showBlockHighlight = new BooleanValue("Block Highlight", false);
+
     private final PacketBreaker breaker = new PacketBreaker();
-    private final BlockHighlight candidateHighlight = new BlockHighlight(0.2f, RenderColors.withAlpha(RenderColors.CITY_BREAKER, 90));
-    private final BlockHighlight targetHighlight = new BlockHighlight(0.3f, RenderColors.CITY_BREAKER);
+    private final BlockHighlight candidateHighlight = new BlockHighlight(0.2f, RenderColors.withAlpha(RenderColors.CITY_BREAKER, 90)).visibleWhen(() -> showBlockHighlight.get());
+    private final BlockHighlight targetHighlight = new BlockHighlight(0.3f, RenderColors.CITY_BREAKER).visibleWhen(() -> showBlockHighlight.get());
     private final ArrayList<BlockPos> candidates = new ArrayList<>(4);
     private Player targetPlayer;
     private boolean rotating;

@@ -79,8 +79,11 @@ public class CrystalAura extends Module {
     @Setting
     private final BooleanValue onlyPlayers = new BooleanValue("Only Players", true);
 
+    @Setting
+    private final BooleanValue showBlockHighlight = new BooleanValue("Block Highlight", false);
+
     private final Int2IntOpenHashMap attacked = new Int2IntOpenHashMap();
-    private final BlockHighlight highlight = new BlockHighlight(0.25f, RenderColors.CRYSTAL_AURA);
+    private final BlockHighlight highlight = new BlockHighlight(0.25f, RenderColors.CRYSTAL_AURA).visibleWhen(() -> showBlockHighlight.get());
     private LivingEntity target;
     private BlockPos lastPlaced;
     private float lastDamage;

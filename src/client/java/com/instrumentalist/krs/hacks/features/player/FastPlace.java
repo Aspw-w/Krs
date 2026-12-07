@@ -16,13 +16,16 @@ import net.minecraft.world.phys.HitResult;
 import com.instrumentalist.krs.utils.input.Keys;
 
 public class FastPlace extends Module {
-    private final BlockHighlight blockHighlight = new BlockHighlight(RenderColors.AIR_PLACE);
+    private final BlockHighlight blockHighlight = new BlockHighlight(RenderColors.AIR_PLACE).visibleWhen(() -> showBlockHighlight.get());
 
     @Setting
     private static final BooleanValue noPlaceCooldown = new BooleanValue("No Place Cooldown", false);
 
     @Setting
     private static final BooleanValue airPlace = new BooleanValue("Air Place", false);
+
+    @Setting
+    private static final BooleanValue showBlockHighlight = new BooleanValue("Block Highlight", false);
 
     public FastPlace() {
         super("Fast Place", ModuleCategory.Player, Keys.KEY_UNKNOWN, false, true);

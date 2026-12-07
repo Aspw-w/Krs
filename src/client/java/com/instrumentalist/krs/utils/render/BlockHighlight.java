@@ -18,6 +18,7 @@ import org.nvgu.NVGU;
 
 import java.awt.Color;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 import static org.lwjgl.nanovg.NanoVG.*;
@@ -85,6 +86,7 @@ public final class BlockHighlight implements EventListener {
     private final Color color;
     private final float fadeInSeconds;
     private final float fadeOutSeconds;
+    private BooleanSupplier visible = () -> true;
     private int entryCount;
     private boolean registered;
     private int usedLevels;
@@ -108,6 +110,11 @@ public final class BlockHighlight implements EventListener {
         this.fadeOutSeconds = fadeOutSeconds;
         for (int i = 0; i < MAX_ENTRIES; i++)
             entries[i] = new Entry();
+    }
+
+    public BlockHighlight visibleWhen(BooleanSupplier visible) {
+        this.visible = visible;
+        return this;
     }
 
     public void setTarget(BlockPos pos) {
@@ -191,7 +198,7 @@ public final class BlockHighlight implements EventListener {
         for (int i = 0; i < entryCount; i++)
             updateExposure(entries[i], deltaSeconds);
 
-        if (entryCount == 0 || mc.player == null || !RenderUtil.shouldRenderWorldHudOverlays())
+        if (entryCount == 0 || mc.player == null || !visible.getAsBoolean() || !RenderUtil.shouldRenderWorldHudOverlays())
             return;
 
         Vec3 camera = mc.gameRenderer.mainCamera().position();

@@ -89,6 +89,8 @@ public class NanoVGClickGuiScreen extends Screen {
             .ofPattern("MM/dd HH:mm", Locale.ROOT)
             .withZone(ZoneId.systemDefault());
 
+    private static final String MODULE_CURRENT_LABEL = "Module Current";
+    private static final String BIND_CURRENT_LABEL = "Bind Current";
     private static NanoVGClickGuiScreen detachedClosingScreen;
     private static Module rememberedSettingsPanelModule;
     private static ConfigTab rememberedConfigTab = ConfigTab.MODULE;
@@ -96,6 +98,8 @@ public class NanoVGClickGuiScreen extends Screen {
     private static ListValue rememberedOpenedListValue;
     private static float rememberedSettingsPanelScroll;
     private static float rememberedTargetSettingsPanelScroll;
+    private static float rememberedConfigListScroll;
+    private static float rememberedTargetConfigListScroll;
 
     private final List<ModuleRowBounds> moduleRows = new ArrayList<>();
     private final List<ControlBounds> controls = new ArrayList<>();
@@ -641,6 +645,8 @@ public class NanoVGClickGuiScreen extends Screen {
         openedListValue = rememberedOpenedListValue;
         settingsPanelScroll = rememberedSettingsPanelScroll;
         targetSettingsPanelScroll = rememberedTargetSettingsPanelScroll;
+        configListScroll = rememberedConfigListScroll;
+        targetConfigListScroll = rememberedTargetConfigListScroll;
         restoreSettingsPanelAnimations();
     }
 
@@ -670,6 +676,8 @@ public class NanoVGClickGuiScreen extends Screen {
         rememberedOpenedListValue = openedListValue;
         rememberedSettingsPanelScroll = settingsPanelScroll;
         rememberedTargetSettingsPanelScroll = targetSettingsPanelScroll;
+        rememberedConfigListScroll = configListScroll;
+        rememberedTargetConfigListScroll = targetConfigListScroll;
     }
 
     private void render(NVGU vg) {
@@ -1107,41 +1115,45 @@ public class NanoVGClickGuiScreen extends Screen {
         Rect panel = new Rect(x, y, width, height);
         configManagerRect = panel;
 
-        String currentName = null;
-        Rect currentRect = null;
         float currentLabelFont = font(9f);
-        String currentLabel = "Current";
+        float currentY = panel.y - u(6f) - rowHeight;
+        float currentRight = panel.x + panel.width;
+        String bindCurrentName = null;
+        Rect bindCurrentRect = null;
+        String moduleCurrentName = null;
+        Rect moduleCurrentRect = null;
         if (Client.configManager != null) {
-            boolean bind = selectedConfigTab == ConfigTab.BIND;
-            String name = bind ? Client.configManager.bindCurrent : Client.configManager.configCurrent;
-            if (currentConfigExists(name, bind)) {
-                currentName = name;
-                float contentWidth = NVGFonts.INTER_MEDIUM.getWidth(currentLabel, currentLabelFont) + u(5f)
-                        + NVGFonts.INTER_MEDIUM.getWidth(name, COLUMN_FONT);
-                float currentWidth = Math.min(screenWidth - COLUMN_MARGIN * 2f, contentWidth + COLUMN_PADDING_X * 2f);
-                currentRect = new Rect(panel.x + panel.width - currentWidth, panel.y - u(6f) - rowHeight, currentWidth, rowHeight);
+            String bindName = Client.configManager.bindCurrent;
+            if (currentConfigExists(bindName, true)) {
+                bindCurrentName = bindName;
+                bindCurrentRect = currentBadgeRect(BIND_CURRENT_LABEL, bindName, currentLabelFont, currentRight, currentY, rowHeight);
+                currentRight = bindCurrentRect.x - u(6f);
+            }
+
+            String moduleName = Client.configManager.configCurrent;
+            if (currentConfigExists(moduleName, false)) {
+                moduleCurrentName = moduleName;
+                moduleCurrentRect = currentBadgeRect(MODULE_CURRENT_LABEL, moduleName, currentLabelFont, currentRight, currentY, rowHeight);
             }
         }
 
-        NotificationManager.avoidAbove((currentRect != null ? currentRect.y : panel.y) - u(8f));
+        boolean anyCurrent = bindCurrentRect != null || moduleCurrentRect != null;
+        NotificationManager.avoidAbove((anyCurrent ? currentY : panel.y) - u(8f));
 
         vg.beginEffectBatch();
         NanoVGTheme.renderPanelEffects(vg, panel.x, panel.y, panel.width, panel.height, NanoVGTheme.RADIUS_PANEL, 1f);
-        if (currentRect != null)
-            NanoVGTheme.renderPanelEffects(vg, currentRect.x, currentRect.y, currentRect.width, currentRect.height, NanoVGTheme.RADIUS_PANEL, 1f);
+        if (moduleCurrentRect != null)
+            NanoVGTheme.renderPanelEffects(vg, moduleCurrentRect.x, moduleCurrentRect.y, moduleCurrentRect.width, moduleCurrentRect.height, NanoVGTheme.RADIUS_PANEL, 1f);
+        if (bindCurrentRect != null)
+            NanoVGTheme.renderPanelEffects(vg, bindCurrentRect.x, bindCurrentRect.y, bindCurrentRect.width, bindCurrentRect.height, NanoVGTheme.RADIUS_PANEL, 1f);
         vg.flushEffectBatch();
         NanoVGTheme.renderPanel(vg, panel.x, panel.y, panel.width, panel.height, NanoVGTheme.RADIUS_PANEL, 1f, COLUMN_PANEL_ALPHA_OFFSET);
 
         float textOffset = (rowHeight - NVGFonts.INTER.getHeight(COLUMN_FONT)) / 2f;
-        if (currentRect != null) {
-            NanoVGTheme.renderPanel(vg, currentRect.x, currentRect.y, currentRect.width, currentRect.height, NanoVGTheme.RADIUS_PANEL, 1f, COLUMN_PANEL_ALPHA_OFFSET);
-            float nameRight = currentRect.x + currentRect.width - COLUMN_PADDING_X;
-            float nameY = currentRect.y + textOffset;
-            float nameWidth = NVGFonts.INTER_MEDIUM.getWidth(currentName, COLUMN_FONT);
-            NVGFonts.INTER_MEDIUM.drawText(currentName, nameRight, nameY, COLUMN_FONT, NanoVGTheme.TEXT, Alignment.RIGHT_TOP, true);
-            NVGFonts.INTER_MEDIUM.drawText(currentLabel, nameRight - nameWidth - u(5f), currentRect.centerY(), currentLabelFont,
-                    NanoVGTheme.muted(220), Alignment.RIGHT_MIDDLE, true);
-        }
+        if (moduleCurrentRect != null)
+            renderCurrentBadge(vg, moduleCurrentRect, MODULE_CURRENT_LABEL, moduleCurrentName, currentLabelFont, textOffset);
+        if (bindCurrentRect != null)
+            renderCurrentBadge(vg, bindCurrentRect, BIND_CURRENT_LABEL, bindCurrentName, currentLabelFont, textOffset);
         float listTop = panel.y + u(4f);
         float rowsWidth = panel.width - u(6f) - (scrollable ? u(8f) : 0f);
         Rect viewport = new Rect(panel.x, listTop, panel.width - (scrollable ? u(8f) : 0f), configsHeight);
@@ -2248,6 +2260,22 @@ public class NanoVGClickGuiScreen extends Screen {
 
         entries.sort(Comparator.comparing(ConfigEntry::name, String.CASE_INSENSITIVE_ORDER));
         return entries;
+    }
+
+    private Rect currentBadgeRect(String label, String name, float labelFont, float right, float y, float rowHeight) {
+        float contentWidth = NVGFonts.INTER_MEDIUM.getWidth(label, labelFont) + u(5f)
+                + NVGFonts.INTER_MEDIUM.getWidth(name, COLUMN_FONT);
+        float width = contentWidth + COLUMN_PADDING_X * 2f;
+        return new Rect(right - width, y, width, rowHeight);
+    }
+
+    private void renderCurrentBadge(NVGU vg, Rect rect, String label, String name, float labelFont, float textOffset) {
+        NanoVGTheme.renderPanel(vg, rect.x, rect.y, rect.width, rect.height, NanoVGTheme.RADIUS_PANEL, 1f, COLUMN_PANEL_ALPHA_OFFSET);
+        float nameRight = rect.x + rect.width - COLUMN_PADDING_X;
+        float nameWidth = NVGFonts.INTER_MEDIUM.getWidth(name, COLUMN_FONT);
+        NVGFonts.INTER_MEDIUM.drawText(name, nameRight, rect.y + textOffset, COLUMN_FONT, NanoVGTheme.TEXT, Alignment.RIGHT_TOP, true);
+        NVGFonts.INTER_MEDIUM.drawText(label, nameRight - nameWidth - u(5f), rect.centerY(), labelFont,
+                NanoVGTheme.muted(220), Alignment.RIGHT_MIDDLE, true);
     }
 
     private boolean currentConfigExists(String currentName, boolean bind) {

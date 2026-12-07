@@ -44,6 +44,7 @@ public class ConfigManager implements IMinecraft {
     private float mainMenuMusicVolume = DEFAULT_MAIN_MENU_MUSIC_VOLUME;
     private int mainMenuMusicFrame;
     private static volatile boolean developerFeatures;
+    private static volatile boolean toggleSounds;
     private final AtomicLong onlineConfigRequestGeneration = new AtomicLong();
     private final Map<String, Long> moduleUpdatedCache = new HashMap<>();
     private final Map<String, Long> bindUpdatedCache = new HashMap<>();
@@ -201,6 +202,7 @@ public class ConfigManager implements IMinecraft {
         client.addProperty("main-menu-music-volume", this.mainMenuMusicVolume);
         client.addProperty("main-menu-music-frame", this.mainMenuMusicFrame);
         client.addProperty("developer-features", developerFeatures);
+        client.addProperty("toggle-sounds", toggleSounds);
 
         writeJson(CLIENT_FILE, client, "client config");
     }
@@ -255,6 +257,8 @@ public class ConfigManager implements IMinecraft {
                 this.mainMenuMusicFrame = clampMainMenuMusicFrame(client.get("main-menu-music-frame").getAsInt());
             if (client.has("developer-features"))
                 developerFeatures = client.get("developer-features").getAsBoolean();
+            if (client.has("toggle-sounds"))
+                toggleSounds = client.get("toggle-sounds").getAsBoolean();
         } catch (Exception e) {
             System.err.println("Failed to load client config: " + e.getMessage());
         }
@@ -268,6 +272,15 @@ public class ConfigManager implements IMinecraft {
         developerFeatures = enabled;
         if (!enabled)
             ModuleManager.disableDeveloperModules();
+        saveClientJS();
+    }
+
+    public static boolean isToggleSoundsEnabled() {
+        return toggleSounds;
+    }
+
+    public void setToggleSounds(boolean enabled) {
+        toggleSounds = enabled;
         saveClientJS();
     }
 

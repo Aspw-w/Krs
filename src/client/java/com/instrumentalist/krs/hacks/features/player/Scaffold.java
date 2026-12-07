@@ -176,6 +176,9 @@ public class Scaffold extends Module {
     @Setting
     private static final FloatValue expand = new FloatValue("Expand", 0f, 0f, 6f).step(0.1f);
 
+    @Setting
+    private static final BooleanValue showBlockHighlight = new BooleanValue("Block Highlight", false);
+
     private static boolean expandActive;
 
     private static int hotbarStackSize = 0;
@@ -225,7 +228,7 @@ public class Scaffold extends Module {
     private final ArrayList<BlockPos> scaffoldDistanceCandidates = new ArrayList<>(32);
     private final HashSet<BlockPos> scaffoldCandidateSet = new HashSet<>(64);
     private static final long HIGHLIGHT_HOLD_MILLIS = 900L;
-    private final BlockHighlight blockHighlight = new BlockHighlight(0.45f, RenderColors.SCAFFOLD);
+    private final BlockHighlight blockHighlight = new BlockHighlight(0.45f, RenderColors.SCAFFOLD).visibleWhen(() -> showBlockHighlight.get());
 
     private record PlacementTarget(BlockPos pos, BlockPos neighbour, Vec3 hitPos, Direction side, int searchDistance) {
     }
