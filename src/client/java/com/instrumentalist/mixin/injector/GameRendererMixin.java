@@ -322,7 +322,14 @@ public abstract class GameRendererMixin implements DebugOverlayRenderer, IMinecr
 
     @Inject(method = "bobHurt", at = @At("HEAD"), cancellable = true)
     private void noHurtCamHook(CameraRenderState cameraRenderState, PoseStack matrixStack, CallbackInfo ci) {
-        if (NoRender.active(NoRender.hurtCam))
+        if (NoRender.active(NoRender.hurtCam)) {
             ci.cancel();
+            return;
+        }
+
+        if (LegacyRenderer.isCameraActive()) {
+            LegacyRenderer.applyHurtCamera(cameraRenderState, matrixStack);
+            ci.cancel();
+        }
     }
 }

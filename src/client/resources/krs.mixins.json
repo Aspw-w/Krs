@@ -115,6 +115,7 @@
     "RenderSetupMixin",
     "TextureManagerMixin",
     "ItemStackFoilMixin",
+    "LevelRendererMixin",
     "TextureTransformMixin",
     "CloudRendererMixin",
     "SpriteContentsMixin",

@@ -55,6 +55,11 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
@@ -484,6 +489,31 @@ public class LegacyRenderer extends Module {
         }
 
         return f;
+    }
+
+    public static void applyHurtCamera(CameraRenderState cameraState, PoseStack poseStack) {
+        var entityState = cameraState.entityRenderState;
+        if (!entityState.isLiving) return;
+
+        if (entityState.isDeadOrDying)
+            poseStack.rotateDegrees(Axis.ZP, 40.0F - 8000.0F / (entityState.deathTime + 200.0F));
+
+        float f = entityState.hurtTime;
+        if (f < 0.0F || entityState.hurtDuration <= 0) return;
+
+        f = f / entityState.hurtDuration;
+        f = Mth.sin(f * f * f * f * (float) Math.PI);
+        poseStack.rotateDegrees(Axis.ZP, -f * 14.0F);
+    }
+
+    public static VoxelShape outlineShape(VoxelShape shape) {
+        if (!active() || shape.isEmpty()) return shape;
+
+        return Shapes.create(shape.bounds().inflate(0.0020000000949949026D));
+    }
+
+    public static float outlineWidth(float original) {
+        return active() ? 2.0F : original;
     }
 
     public static float cameraPitch(float partialTicks) {
