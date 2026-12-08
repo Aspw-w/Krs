@@ -13,6 +13,7 @@ import com.instrumentalist.krs.hacks.Module;
 import com.instrumentalist.krs.hacks.ModuleCategory;
 import com.instrumentalist.krs.hacks.ModuleManager;
 import com.instrumentalist.krs.utils.input.Keys;
+import com.instrumentalist.krs.utils.value.BooleanValue;
 import com.instrumentalist.krs.utils.render.LegacyAtmosphere;
 import com.instrumentalist.krs.utils.render.LegacyWater;
 import com.mojang.renderpearl.api.commands.RenderPass;
@@ -44,6 +45,7 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.CardinalLighting;
 import net.minecraft.world.level.Level;
@@ -88,6 +90,9 @@ public class LegacyRenderer extends Module {
     private static boolean legacySkyPending;
     private static boolean vanillaDarkDisc;
 
+    @Setting
+    public static final BooleanValue hideAttackSounds = new BooleanValue("Hide Attack Sounds", true);
+
     public LegacyRenderer() {
         super("Legacy Renderer", ModuleCategory.Render, Keys.KEY_UNKNOWN, false, true);
     }
@@ -107,6 +112,8 @@ public class LegacyRenderer extends Module {
 
     @Override
     public void onReceivedPacket(ReceivedPacketEvent event) {
+        if (!hideAttackSounds.get()) return;
+
         Holder<SoundEvent> sound = null;
         if (event.packet instanceof ClientboundSoundPacket soundPacket)
             sound = soundPacket.getSound();
@@ -272,6 +279,34 @@ public class LegacyRenderer extends Module {
 
     public static boolean isWeatherActive() {
         return active();
+    }
+
+    public static boolean isGlintActive() {
+        return active() && !com.instrumentalist.krs.utils.render.IrisCompat.isShaderPackInUse();
+    }
+
+    public static boolean legacyFoil(ItemStack stack, boolean original) {
+        if (!active() || stack.isEmpty())
+            return original;
+
+        Boolean override = stack.get(DataComponents.ENCHANTMENT_GLINT_OVERRIDE);
+        if (override != null && !override.equals(stack.getItem().components().get(DataComponents.ENCHANTMENT_GLINT_OVERRIDE)))
+            return override;
+
+        if (stack.isEnchanted()
+                || stack.is(Items.ENCHANTED_GOLDEN_APPLE)
+                || stack.is(Items.WRITTEN_BOOK)
+                || stack.is(Items.ENCHANTED_BOOK)
+                || stack.is(Items.EXPERIENCE_BOTTLE)
+                || stack.is(Items.NETHER_STAR))
+            return true;
+
+        if (stack.is(Items.POTION) || stack.is(Items.SPLASH_POTION) || stack.is(Items.LINGERING_POTION)) {
+            PotionContents contents = stack.get(DataComponents.POTION_CONTENTS);
+            return contents != null && contents.hasEffects();
+        }
+
+        return false;
     }
 
     public static boolean isWaterConfigured() {
