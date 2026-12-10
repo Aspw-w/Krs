@@ -31,7 +31,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.Hud;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
@@ -56,10 +56,11 @@ public abstract class InGameHudMixin implements IMinecraft {
     @Unique private static final Comparator<MobEffectInstance> KRS_EFFECT_ORDER = Comparator.reverseOrder();
 
     @Inject(method = "extractRenderState", at = @At(value = "HEAD"))
-    public void renderHud(GuiGraphicsExtractor context, DeltaTracker tickCounter, CallbackInfo ci) {
+    public void renderHud(GuiGraphicsExtractor context, CallbackInfo ci) {
         if (Client.eventManager == null || !Client.eventManager.hasListeners(RenderHudEvent.class))
             return;
 
+        DeltaTracker tickCounter = this.minecraft.getDeltaTracker();
         RenderHudEvent event = new RenderHudEvent(tickCounter.getGameTimeDeltaPartialTick(true));
         Client.eventManager.call(event);
     }
@@ -96,8 +97,9 @@ public abstract class InGameHudMixin implements IMinecraft {
     }
 
     @Inject(method = "extractEffects", at = @At("HEAD"), cancellable = true)
-    private void disableStatusEffectOverlay(GuiGraphicsExtractor context, DeltaTracker tickCounter, CallbackInfo ci) {
+    private void disableStatusEffectOverlay(GuiGraphicsExtractor context, CallbackInfo ci) {
         if (ModuleManager.getModuleState(Interface.class)) {
+            DeltaTracker tickCounter = this.minecraft.getDeltaTracker();
             ci.cancel();
             if (!Interface.someInformation.get()) {
                 context.pose().pushMatrix();
@@ -148,14 +150,14 @@ public abstract class InGameHudMixin implements IMinecraft {
 
                     float f = 1.0F;
                     if (statusEffectInstance.isAmbient()) {
-                        context.blitSprite(RenderPipelines.GUI_TEXTURED, EFFECT_BACKGROUND_AMBIENT_SPRITE, k, l, 24, 24);
+                        context.blitSprite(GuiPipeline.TEXTURED, EFFECT_BACKGROUND_AMBIENT_SPRITE, k, l, 24, 24);
                     } else {
-                        context.blitSprite(RenderPipelines.GUI_TEXTURED, EFFECT_BACKGROUND_SPRITE, k, l, 24, 24);
+                        context.blitSprite(GuiPipeline.TEXTURED, EFFECT_BACKGROUND_SPRITE, k, l, 24, 24);
                         if (statusEffectInstance.endsWithin(200)) {
                             int m = statusEffectInstance.getDuration();
                             int n = 10 - m / 20;
-                            f = Mth.clamp((float)m / 10.0F / 5.0F * 0.5F, 0.0F, 0.5F) + Mth.cos((float)m * (float)Math.PI / 5.0F) * Mth.clamp((float)n / 10.0F * 0.25F, 0.0F, 0.25F);
-                            f = Mth.clamp(f, 0.0F, 1.0F);
+                            f = Math.clamp((float)m / 10.0F / 5.0F * 0.5F, 0.0F, 0.5F) + Mth.cos((float)m * (float)Math.PI / 5.0F) * Math.clamp((float)n / 10.0F * 0.25F, 0.0F, 0.25F);
+                            f = Math.clamp(f, 0.0F, 1.0F);
                         }
                     }
 
@@ -172,7 +174,7 @@ public abstract class InGameHudMixin implements IMinecraft {
             try {
                 for (int index = 0; index < iconCount; index++) {
                     int color = ARGB.white(krs$effectIconAlpha[index]);
-                    context.blitSprite(RenderPipelines.GUI_TEXTURED, krs$effectSprites[index], krs$effectIconX[index], krs$effectIconY[index], 18, 18, color);
+                    context.blitSprite(GuiPipeline.TEXTURED, krs$effectSprites[index], krs$effectIconX[index], krs$effectIconY[index], 18, 18, color);
                 }
             } finally {
                 Arrays.fill(krs$effectSprites, 0, iconCount, null);

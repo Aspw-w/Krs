@@ -221,7 +221,7 @@ public final class NavWorld {
     }
 
     private static boolean isLava(FluidState fluid) {
-        return !fluid.isEmpty() && (fluid.getType().isSame(Fluids.LAVA) || fluid.getType().isSame(Fluids.FLOWING_LAVA));
+        return !fluid.isEmpty() && fluid.getType() == Fluids.LAVA;
     }
 
     private static float breakTicks(BlockState state, float hardness, ItemStack stack) {

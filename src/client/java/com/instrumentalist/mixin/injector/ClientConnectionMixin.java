@@ -95,11 +95,11 @@ public abstract class ClientConnectionMixin implements IConnection {
     @Inject(method = "genericsFtw", at = @At("HEAD"))
     @SuppressWarnings("unchecked")
     private static void scheduleClientboundPacket(Packet<?> packet, PacketListener listener, CallbackInfo ci) {
-        if (!(listener instanceof ClientGamePacketListener) || packet == null)
+        if (!(listener instanceof ClientGamePacketListener gameListener) || packet == null)
             return;
 
-        Packet<PacketListener> typedPacket = (Packet<PacketListener>) packet;
-        PacketUtils.ensureRunningOnSameThread(typedPacket, listener, Minecraft.getInstance().packetProcessor());
+        Packet<ClientGamePacketListener> typedPacket = (Packet<ClientGamePacketListener>) packet;
+        PacketUtils.ensureRunningOnSameThread(typedPacket, gameListener, Minecraft.getInstance().packetProcessor());
     }
 
 }

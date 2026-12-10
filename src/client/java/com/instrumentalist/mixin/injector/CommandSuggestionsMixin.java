@@ -3,7 +3,6 @@ package com.instrumentalist.mixin.injector;
 import com.instrumentalist.krs.hacks.ModuleManager;
 import com.instrumentalist.krs.hacks.features.player.ChatCommands;
 import com.instrumentalist.krs.utils.command.ChatCommandTree;
-import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.suggestion.Suggestions;
@@ -16,7 +15,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.CommandSuggestions;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
+import net.minecraft.commands.SuggestionBox;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.util.FormattedCharSequence;
 import org.jspecify.annotations.Nullable;
 import org.spongepowered.asm.mixin.Final;
@@ -48,7 +48,7 @@ public abstract class CommandSuggestionsMixin {
     private List<FormattedCharSequence> commandUsage;
 
     @Shadow
-    private @Nullable ParseResults<ClientSuggestionProvider> currentParse;
+    private SuggestionBox.@Nullable Result currentParse;
 
     @Shadow
     private @Nullable CompletableFuture<Suggestions> pendingSuggestions;
@@ -66,7 +66,7 @@ public abstract class CommandSuggestionsMixin {
     private boolean keepSuggestions;
 
     @Shadow
-    private void updateUsageInfo(ParseResults<ClientSuggestionProvider> currentParse, Suggestions suggestions) {
+    private void updateUsageInfo(ParseResults<? extends SuggestionContext> currentParse, Suggestions suggestions) {
     }
 
     @Inject(method = "updateCommandInfo", at = @At("HEAD"), cancellable = true)
@@ -78,7 +78,7 @@ public abstract class CommandSuggestionsMixin {
             return;
 
         ci.cancel();
-        if (currentParse != null && !currentParse.getReader().getString().equals(command)) {
+        if (currentParse != null && !currentParse.parseResults().getReader().getString().equals(command)) {
             currentParse = null;
             currentParseIsCommand = false;
             currentParseIsMessage = false;
@@ -90,7 +90,7 @@ public abstract class CommandSuggestionsMixin {
         }
 
         commandUsage.clear();
-        CommandDispatcher<ClientSuggestionProvider> commands = ChatCommandTree.dispatcher();
+        SuggestionBox commands = ChatCommandTree.suggestionBox();
         if (currentParse == null) {
             StringReader reader = new StringReader(command);
             reader.setCursor(prefix.length());
@@ -107,12 +107,12 @@ public abstract class CommandSuggestionsMixin {
         if (suggestions != null && keepSuggestions)
             return;
 
-        ParseResults<ClientSuggestionProvider> parse = currentParse;
-        CompletableFuture<Suggestions> pending = commands.getCompletionSuggestions(parse, cursorPosition);
+        SuggestionBox.Result parse = currentParse;
+        CompletableFuture<Suggestions> pending = parse.computeSuggestions(cursorPosition);
         pendingSuggestions = pending;
         pending.thenAccept(result -> {
             if (pendingSuggestions == pending && pending.isDone())
-                updateUsageInfo(parse, result);
+                updateUsageInfo(parse.parseResults(), result);
         });
     }
 

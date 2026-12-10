@@ -69,21 +69,19 @@ public abstract class XrayModelBlockRendererMixin {
 
         if (Xray.shouldFullBright(state, pos, level)) {
             instance.setLightCoords(LightCoordsUtil.FULL_BRIGHT);
-            for (int i = 0; i < 4; i++)
-                instance.setColor(i, ARGB.color(ARGB.alpha(instance.getColor(i)), 255, 255, 255));
+            instance.setColor(ARGB.color(ARGB.alpha(instance.getColor()), 255, 255, 255));
+            instance.setBrightness((short) 255);
         }
 
         float opacity = krs$currentOpacity.get()[0];
         if (opacity < 1.0F) {
-            for (int i = 0; i < 4; i++) {
-                int color = instance.getColor(i);
-                instance.setColor(i, ARGB.color(
-                        Math.round(ARGB.alpha(color) * opacity),
-                        ARGB.red(color),
-                        ARGB.green(color),
-                        ARGB.blue(color)
-                ));
-            }
+            int color = instance.getColor();
+            instance.setColor(ARGB.color(
+                    Math.round(ARGB.alpha(color) * opacity),
+                    ARGB.red(color),
+                    ARGB.green(color),
+                    ARGB.blue(color)
+            ));
         }
 
         original.call(output, x, y, z, quad, instance);

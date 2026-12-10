@@ -211,7 +211,7 @@ public abstract class CameraMixin implements IMinecraft {
         }
     }
 
-    @Inject(at = @At("HEAD"), method = "getFluidInCamera()Lnet/minecraft/world/level/material/FogType;", cancellable = true)
+    @Inject(at = @At("HEAD"), method = "getFogType()Lnet/minecraft/world/level/material/FogType;", cancellable = true)
     private void antiBlindHook(CallbackInfoReturnable<FogType> ci) {
         if (NoRender.active(NoRender.camera))
             ci.setReturnValue(FogType.NONE);

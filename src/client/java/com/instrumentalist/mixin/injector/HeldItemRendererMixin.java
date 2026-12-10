@@ -39,7 +39,7 @@ import net.minecraft.world.item.ItemUseAnimation;
 public abstract class HeldItemRendererMixin implements IMinecraft {
 
     @Shadow
-    protected abstract void renderPlayerHand(PoseStack poseStack, SubmitNodeCollector submitNodeCollector, int lightCoords, HumanoidArm arm, PlayerRenderState playerState);
+    protected abstract void submitPlayerHand(PoseStack poseStack, SubmitNodeCollector submitNodeCollector, int lightCoords, HumanoidArm arm, PlayerRenderState playerState);
 
     @Unique
     private void applyFirstPersonItem(PoseStack matrices, HumanoidArm arm, float equipProgress, float swingProgress) {
@@ -323,20 +323,20 @@ public abstract class HeldItemRendererMixin implements IMinecraft {
             this.customApplyEquipOffset(matrices, arm, equipProgress, ci);
     }
 
-    @Inject(method = "renderPlayerArm", at = @At("HEAD"), cancellable = true)
-    private void armModifierHook(PoseStack matrices, SubmitNodeCollector submitter, int light, float equipProgress, float swingProgress, HumanoidArm arm, PlayerRenderState playerState, CallbackInfo ci) {
+    @Inject(method = "submitPlayerArm", at = @At("HEAD"), cancellable = true)
+    private void armModifierHook(PoseStack matrices, SubmitNodeCollector submitter, int light, float equipProgress, float swingProgress, InteractionHand hand, HumanoidArm arm, PlayerRenderState playerState, CallbackInfo ci) {
         if (this.shouldUseCustomEquipOffset())
             this.customRenderArmHoldingItem(matrices, submitter, light, equipProgress, swingProgress, arm, playerState, ci);
     }
 
-    @Inject(method = "renderPlayerHand", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "submitPlayerHand", at = @At("HEAD"), cancellable = true)
     private void customModelHandHook(PoseStack matrices, SubmitNodeCollector submitter, int light, HumanoidArm arm, PlayerRenderState playerState, CallbackInfo ci) {
         if (playerState.avatarRenderState != null
                 && CustomModelRenderer.trySubmitFirstPersonHand(playerState.avatarRenderState, matrices, submitter, light, arm))
             ci.cancel();
     }
 
-    @Inject(method = "swingArm", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "swingArmWithItem", at = @At("HEAD"), cancellable = true)
     private void fluxSwingHook(float swingProgress, PoseStack matrices, int armX, HumanoidArm arm, CallbackInfo ci) {
         if (ModuleManager.getModuleState(Camera.class) && Camera.fluxSwing.get())
             this.customFluxSwingArm(swingProgress, matrices, arm, ci);
@@ -423,7 +423,7 @@ public abstract class HeldItemRendererMixin implements IMinecraft {
         matrices.rotate(Axis.XP.rotationDegrees(200.0F));
         matrices.rotate(Axis.YP.rotationDegrees(f * -135.0F));
         matrices.translate(f * 5.6F, 0.0F, 0.0F);
-        this.renderPlayerHand(matrices, submitter, light, arm, playerState);
+        this.submitPlayerHand(matrices, submitter, light, arm, playerState);
 
     }
 
@@ -483,7 +483,7 @@ public abstract class HeldItemRendererMixin implements IMinecraft {
         final int direction = arm == HumanoidArm.RIGHT ? 1 : -1;
 
         if (ModuleManager.getModuleState(Camera.class)) {
-            float itemFovScale = bl || substituteMainHand ? Mth.clamp(1f + Camera.itemFov.get(), 0.1F, 3.0F) : 1f;
+            float itemFovScale = bl || substituteMainHand ? Math.clamp(1f + Camera.itemFov.get(), 0.1F, 3.0F) : 1f;
             matrices.scale(1f, 1f, itemFovScale);
         }
 
@@ -519,7 +519,7 @@ public abstract class HeldItemRendererMixin implements IMinecraft {
                         this.applyFirstPersonDisplayTransform(matrices, arm);
                     }
 
-                    FirstPersonItemScale.set(getItemModelScale() * Mth.clamp(1.0F + OldHitting.itemSize.get(), 0.1F, 3.0F));
+                    FirstPersonItemScale.set(getItemModelScale() * Math.clamp(1.0F + OldHitting.itemSize.get(), 0.1F, 3.0F));
                     state.mainHandRenderState.submit(matrices, submitter, light, OverlayTexture.NO_OVERLAY, 0);
                 } finally {
                     FirstPersonItemScale.reset();
@@ -605,7 +605,7 @@ public abstract class HeldItemRendererMixin implements IMinecraft {
         if (!ModuleManager.getModuleState(Camera.class))
             return 1.0F;
 
-        return Mth.clamp(1.0F + Camera.itemSize.get(), 0.1F, 3.0F);
+        return Math.clamp(1.0F + Camera.itemSize.get(), 0.1F, 3.0F);
     }
 
     @Unique

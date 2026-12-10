@@ -114,7 +114,7 @@ public abstract class FirstPersonHandsAndItemsMixin implements ILegacyHeldItems 
         }
 
         float h = this.offHandItem != itemStack2 ? 0.0F : 1.0F;
-        this.offHandHeight += Mth.clamp(h - this.offHandHeight, -krs$equipStep(), krs$equipStep());
+        this.offHandHeight += Math.clamp(h - this.offHandHeight, -krs$equipStep(), krs$equipStep());
 
         if (this.offHandHeight < 0.1F) {
             this.offHandItem = itemStack2;
@@ -140,10 +140,10 @@ public abstract class FirstPersonHandsAndItemsMixin implements ILegacyHeldItems 
             this.mainHandItem = mainHandTarget;
 
         if (player.isHandsBusy()) {
-            this.mainHandHeight = Mth.clamp(this.mainHandHeight - krs$equipStep(), 0.0F, 1.0F);
+            this.mainHandHeight = Math.clamp(this.mainHandHeight - krs$equipStep(), 0.0F, 1.0F);
         } else {
             float targetHeight = this.mainHandItem != mainHandTarget ? 0.0F : 1.0F;
-            this.mainHandHeight += Mth.clamp(targetHeight - this.mainHandHeight, -krs$equipStep(), krs$equipStep());
+            this.mainHandHeight += Math.clamp(targetHeight - this.mainHandHeight, -krs$equipStep(), krs$equipStep());
         }
 
         if (this.mainHandHeight < 0.1F)
@@ -173,7 +173,7 @@ public abstract class FirstPersonHandsAndItemsMixin implements ILegacyHeldItems 
             if (ItemStack.matches(this.mainHandItem, itemStack))
                 this.mainHandItem = itemStack;
 
-            this.mainHandHeight += Mth.clamp((this.mainHandItem == itemStack ? 1f : 0.0F) - this.mainHandHeight, -krs$equipStep(), krs$equipStep());
+            this.mainHandHeight += Math.clamp((this.mainHandItem == itemStack ? 1f : 0.0F) - this.mainHandHeight, -krs$equipStep(), krs$equipStep());
 
             if (this.mainHandHeight < 0.1F)
                 this.mainHandItem = itemStack;
@@ -245,13 +245,13 @@ public abstract class FirstPersonHandsAndItemsMixin implements ILegacyHeldItems 
 
         if (player.isHandsBusy()) {
             LegacyRenderer.tickCooledAttackStrength(player);
-            this.mainHandHeight = Mth.clamp(this.mainHandHeight - krs$equipStep(), 0.0F, 1.0F);
-            this.offHandHeight = Mth.clamp(this.offHandHeight - krs$equipStep(), 0.0F, 1.0F);
+            this.mainHandHeight = Math.clamp(this.mainHandHeight - krs$equipStep(), 0.0F, 1.0F);
+            this.offHandHeight = Math.clamp(this.offHandHeight - krs$equipStep(), 0.0F, 1.0F);
         } else {
             float f = LegacyRenderer.tickCooledAttackStrength(player);
             boolean mainEquals = this.mainHandItem == itemstack || this.mainHandItem.isEmpty() && itemstack.isEmpty() || mainForcedSwap;
-            this.mainHandHeight += Mth.clamp((holdRaised || mainEquals ? f * f * f : 0.0F) - this.mainHandHeight, -krs$equipStep(), krs$equipStep());
-            this.offHandHeight += Mth.clamp((float) (krs$legacyEquals(this.offHandItem, itemstack1) ? 1 : 0) - this.offHandHeight, -krs$equipStep(), krs$equipStep());
+            this.mainHandHeight += Math.clamp((holdRaised || mainEquals ? f * f * f : 0.0F) - this.mainHandHeight, -krs$equipStep(), krs$equipStep());
+            this.offHandHeight += Math.clamp((float) (krs$legacyEquals(this.offHandItem, itemstack1) ? 1 : 0) - this.offHandHeight, -krs$equipStep(), krs$equipStep());
         }
 
         if (this.mainHandHeight < 0.1F && !holdRaised || mainForcedSwap) {

@@ -3,6 +3,7 @@ package com.instrumentalist.mixin.injector;
 import com.instrumentalist.krs.hacks.ModuleManager;
 import com.instrumentalist.krs.hacks.features.render.LegacyRenderer;
 import com.instrumentalist.krs.hacks.features.render.NoRender;
+import com.instrumentalist.krs.hacks.features.player.Freecam;
 import com.instrumentalist.krs.utils.math.TimerUtil;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -13,7 +14,13 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.extract.LevelExtractor;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.util.ARGB;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -24,6 +31,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LevelExtractor.class)
 public abstract class LevelExtractorMixin {
@@ -85,5 +93,34 @@ public abstract class LevelExtractorMixin {
             return 0;
 
         return original.call(delta, start, end);
+    }
+
+    @Inject(method = "getViewBlockingState", at = @At("HEAD"), cancellable = true)
+    private static void krs$eyeViewBlockingState(LocalPlayer player, Frustum frustum, CallbackInfoReturnable<BlockState> cir) {
+        if (!com.instrumentalist.krs.hacks.features.render.Camera.isNoClipActive() && !(ModuleManager.getModuleState(Freecam.class) && Freecam.getCanFly()))
+            return;
+
+        if (player.noPhysics) {
+            cir.setReturnValue(null);
+            return;
+        }
+
+        AABB nearPlaneBB = frustum.getNearPlaneBounds().move(player.getEyePosition());
+        BlockPos.MutableBlockPos testPos = new BlockPos.MutableBlockPos();
+
+        for (int i = 0; i < 8; i++) {
+            testPos.set(
+                    player.getX() + ((i >> 0) % 2 - 0.5F) * player.getBbWidth() * 0.8F,
+                    player.getEyeY() + ((i >> 1) % 2 - 0.5F) * 0.1F * player.getScale(),
+                    player.getZ() + ((i >> 2) % 2 - 0.5F) * player.getBbWidth() * 0.8F
+            );
+            BlockState blockState = player.level().getBlockState(testPos);
+            if (blockState.getRenderShape() != RenderShape.INVISIBLE && blockState.isViewBlocking(player.level(), testPos, nearPlaneBB)) {
+                cir.setReturnValue(blockState);
+                return;
+            }
+        }
+
+        cir.setReturnValue(null);
     }
 }

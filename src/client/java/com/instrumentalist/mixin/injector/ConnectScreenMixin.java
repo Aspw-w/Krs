@@ -39,7 +39,7 @@ public abstract class ConnectScreenMixin extends Screen {
     }
 
     @Inject(method = "extractRenderState", at = @At("TAIL"))
-    private void krs$renderConnectionDetails(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+    private void krs$renderConnectionDetails(GuiGraphicsExtractor context, CallbackInfo ci) {
         if (Client.nanoVgManager == null || !ConnectionDetailsPanel.hasSnapshot())
             return;
 

@@ -123,7 +123,7 @@ public class TimerUtil {
             resyncing = false;
             selfResidual = worldResidual;
         } else {
-            selfResidual = Mth.clamp(position - cell, 0f, MAX_RESIDUAL);
+            selfResidual = Math.clamp(position - cell, 0f, MAX_RESIDUAL);
         }
 
         return selfTicks;

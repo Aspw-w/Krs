@@ -2,17 +2,19 @@ package com.instrumentalist.mixin.injector;
 
 import com.instrumentalist.krs.hacks.features.combat.Velocity;
 import com.instrumentalist.krs.hacks.features.render.LegacyRenderer;
-import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.component.SwingAnimation;
-import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.Optional;
 
@@ -27,8 +29,10 @@ public abstract class ClientPacketListenerMixin {
         return LegacyRenderer.callWithoutSwing(() -> original.call(instance, hand, animation, sendToSwingingEntity));
     }
 
-    @ModifyExpressionValue(method = "handleExplosion", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/game/ClientboundExplodePacket;playerKnockback()Ljava/util/Optional;"))
-    private Optional<Vec3> velocityExplosionHook(Optional<Vec3> original) {
-        return Velocity.hookExplosionKnockback(original);
+    @Inject(method = "handleAddEntityMotion", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;lerpMotion(Lnet/minecraft/world/phys/Vec3;)V"), cancellable = true)
+    private void velocityExplosionHook(ClientboundAddEntityMotionPacket packet, CallbackInfo ci) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (player != null && packet.id() == player.getId() && Velocity.hookExplosionKnockback(Optional.of(packet.impulse())).isEmpty())
+            ci.cancel();
     }
 }

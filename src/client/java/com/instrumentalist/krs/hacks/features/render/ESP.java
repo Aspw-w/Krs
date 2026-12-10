@@ -28,8 +28,8 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.TextureHandle;
+import com.instrumentalist.krs.utils.render.TexturePixels;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
@@ -495,18 +495,18 @@ public class ESP extends Module {
         if (texture == null)
             return null;
 
-        AbstractTexture boundTexture = mc.getTextureManager().getTexture(texture);
-        if (boundTexture instanceof DynamicTexture dynamicTexture) {
-            NativeImage image = dynamicTexture.getPixels();
-            if (image == null || image.isClosed() || image.getWidth() <= 0 || image.getHeight() <= 0)
+        NativeImage image = TexturePixels.get(texture);
+        if (image != null) {
+            if (image.isClosed() || image.getWidth() <= 0 || image.getHeight() <= 0)
                 return null;
 
             return IMAGE_ALPHA_MASKS.computeIfAbsent(image, NativeImageAlphaMask::new);
         }
 
+        TextureHandle boundTexture = mc.getTextureManager().getTexture(texture);
         Object gpuTexture;
         try {
-            gpuTexture = boundTexture.getTexture();
+            gpuTexture = boundTexture.textureView();
         } catch (IllegalStateException exception) {
             return null;
         }

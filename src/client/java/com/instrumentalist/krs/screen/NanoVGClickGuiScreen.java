@@ -232,16 +232,18 @@ public class NanoVGClickGuiScreen extends Screen {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor context) {
         Screen backgroundScreen = getBackgroundScreen();
         if (backgroundScreen != null)
-            backgroundScreen.extractRenderStateWithTooltipAndSubtitles(context, 0, 0, delta);
+            context.extractWithoutMouse(() -> backgroundScreen.extractRenderStateWithTooltipAndSubtitles(context));
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor context) {
         if (Client.nanoVgManager == null) return;
 
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
         screenMouseX = NanoVGManager.toScaledMouseX(mouseX);
         screenMouseY = NanoVGManager.toScaledMouseY(mouseY);
         updateScaledMouse();

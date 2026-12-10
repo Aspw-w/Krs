@@ -22,9 +22,9 @@
     "krs.mixins.json"
   ],
   "depends": {
-    "fabricloader": ">=0.19.5",
+    "fabricloader": ">=0.20.1",
     "fabric-api": "*",
-    "minecraft": "~26.3",
+    "minecraft": "~26.4",
     "java": ">=25"
   },
   "accessWidener": "krs.accesswidener"

@@ -104,14 +104,14 @@ public final class LegacyWater {
     }
 
     private static void reuploadStatic(TextureAtlas atlas, TextureAtlasSprite sprite, NativeImage original, boolean active) {
-        if (atlas.getTexture().isClosed()) return;
+        if (atlas.getTexture().texture().isClosed()) return;
 
         NativeImage[] mips = buildMips(sprite.contents(), original, active);
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
 
         try {
-            for (int level = 0; level < mips.length && level < atlas.getTexture().getMipLevels(); level++)
-                encoder.writeToTexture(atlas.getTexture(), mips[level], level, 0, sprite.getX() >> level, sprite.getY() >> level);
+            for (int level = 0; level < mips.length && level < atlas.getTexture().texture().getMipLevels(); level++)
+                mips[level].writeToGpuTexture(encoder, atlas.getTexture().texture(), level, 0, sprite.getX() >> level, sprite.getY() >> level);
         } finally {
             for (NativeImage mip : mips)
                 mip.close();
@@ -123,8 +123,8 @@ public final class LegacyWater {
             for (int x = 0; x < image.getWidth(); x++) {
                 int pixel = image.getPixel(x, y);
                 int grey = ARGB.blue(pixel);
-                int red = Mth.clamp(Math.round(grey * factors[0]), 0, 255);
-                int green = Mth.clamp(Math.round(grey * factors[1]), 0, 255);
+                int red = Math.clamp(Math.round(grey * factors[0]), 0, 255);
+                int green = Math.clamp(Math.round(grey * factors[1]), 0, 255);
                 image.setPixel(x, y, ARGB.color(ARGB.alpha(pixel), red, green, LEGACY_BLUE));
             }
         }
@@ -157,7 +157,7 @@ public final class LegacyWater {
                             for (int x = 0; x < frameWidth; x++)
                                 frameImage.setPixel(x, y, mips[level].getPixel((offsetX >> level) + x, (offsetY >> level) + y));
 
-                        encoder.writeToTexture(frame.getValue().texture(), frameImage, level, 0, 0, 0);
+                        frameImage.writeToGpuTexture(encoder, frame.getValue().texture(), level, 0, 0, 0);
                     }
                 }
             }

@@ -88,7 +88,7 @@ public class ItemPhysics extends Module {
         if (airborne) {
             Vec3 velocity = entity.getDeltaMovement();
             float speed = (float) velocity.length() * 20f;
-            float spin = Mth.clamp(speed * 85f, 140f, 720f);
+            float spin = Math.clamp(speed * 85f, 140f, 720f);
             float blend = 1f - (float) Math.exp(-6f * dt);
             motion.pitchVelocity += (spin * motion.direction - motion.pitchVelocity) * blend;
             motion.rollVelocity += (spin * 0.4f * motion.rollDirection - motion.rollVelocity) * blend;
@@ -146,12 +146,12 @@ public class ItemPhysics extends Module {
         motion.airborne = airborne;
         motion.frameDelta = dt;
         if (airborne) {
-            float amplitude = Mth.clamp(speed * 2f, 4f, 12f);
+            float amplitude = Math.clamp(speed * 2f, 4f, 12f);
             tiltXTarget = Mth.sin(time * 5.1f + motion.phase) * amplitude;
             tiltZTarget = Mth.cos(time * 3.9f + motion.phase * 1.3f) * amplitude;
             float blend = 1f - (float) Math.exp(-5f * dt);
-            float flip = Mth.clamp(speed * 45f, 150f, 420f) * motion.direction;
-            float spin = Mth.clamp(speed * 30f, 60f, 260f) * motion.rollDirection;
+            float flip = Math.clamp(speed * 45f, 150f, 420f) * motion.direction;
+            float spin = Math.clamp(speed * 30f, 60f, 260f) * motion.rollDirection;
             motion.pitchVelocity += (flip - motion.pitchVelocity) * blend;
             motion.spinVelocity += (spin - motion.spinVelocity) * blend;
             stiffness = FLUTTER_STIFFNESS;

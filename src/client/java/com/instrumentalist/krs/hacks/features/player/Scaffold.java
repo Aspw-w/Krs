@@ -739,7 +739,7 @@ public class Scaffold extends Module {
 
         Vec3 motion = player.getDeltaMovement();
         double speed = MovementUtil.getSpeed(motion.x, motion.z);
-        return Mth.clamp(Math.max(speed + 0.1D, player.isSprinting() ? 0.45D : 0.4D), 0.1D, 0.6D);
+        return Math.clamp(Math.max(speed + 0.1D, player.isSprinting() ? 0.45D : 0.4D), 0.1D, 0.6D);
     }
 
     private static boolean wouldBeCloseToFallOff(Vec3 position) {
@@ -841,7 +841,7 @@ public class Scaffold extends Module {
             return position;
 
         Vec3 direction = MovementUtil.normalizeHorizontal(motion.x, motion.z);
-        double motionDistance = Mth.clamp(speed + 0.1D, 0.25D, distance);
+        double motionDistance = Math.clamp(speed + 0.1D, 0.25D, distance);
         return position.add(direction.scale(motionDistance));
     }
 
@@ -917,7 +917,7 @@ public class Scaffold extends Module {
 
         Vec3 motion = player.getDeltaMovement();
         double speed = MovementUtil.getSpeed(motion.x, motion.z);
-        return Mth.clamp(Math.max(speed * 2.0D + 0.15D, player.isSprinting() ? 0.55D : 0.4D), 0.25D, 0.85D);
+        return Math.clamp(Math.max(speed * 2.0D + 0.15D, player.isSprinting() ? 0.55D : 0.4D), 0.25D, 0.85D);
     }
 
     private static Vec3 getAutoInputFixDirection(Input input) {
@@ -1558,7 +1558,7 @@ public class Scaffold extends Module {
             return 0.0D;
 
         double alignment = (offsetX * direction.x + offsetZ * direction.z) / (offsetLength * directionLength);
-        return (1.0D - Mth.clamp(alignment, -1.0D, 1.0D))
+        return (1.0D - Math.clamp(alignment, -1.0D, 1.0D))
                 * distanceGap
                 * MATH_SEARCH_PATH_WEIGHT_TICKS;
     }
@@ -1602,8 +1602,8 @@ public class Scaffold extends Module {
             return 0.0D;
 
         double leadDistance = mathPreRotationLeadDistance(horizontalSpeed);
-        return Mth.clamp(leadDistance / horizontalSpeed, 0.0D, 8.0D)
-                * Mth.clamp(alignment, 0.0D, 1.0D);
+        return Math.clamp(leadDistance / horizontalSpeed, 0.0D, 8.0D)
+                * Math.clamp(alignment, 0.0D, 1.0D);
     }
 
     private static double rotationTicks(float angleDifference, double degreesPerTick) {
@@ -1662,7 +1662,7 @@ public class Scaffold extends Module {
             return 0.0D;
 
         double alignment = mathTellyFallbackAlignment(origin, target.pos());
-        double directionPenalty = (1.0D - Mth.clamp(alignment, -1.0D, 1.0D)) * 8.0D;
+        double directionPenalty = (1.0D - Math.clamp(alignment, -1.0D, 1.0D)) * 8.0D;
         return target.searchDistance() * 3.0D + directionPenalty;
     }
 
@@ -2202,7 +2202,7 @@ public class Scaffold extends Module {
             if (hitZ < minZ || hitZ > maxZ)
                 return null;
 
-            double hitY = Mth.clamp(eyesPos.y - pitchTangent * distance, minY, maxY);
+            double hitY = Math.clamp(eyesPos.y - pitchTangent * distance, minY, maxY);
             return new Vec3(planeX, hitY, hitZ);
         }
 
@@ -2219,7 +2219,7 @@ public class Scaffold extends Module {
             if (hitX < minX || hitX > maxX)
                 return null;
 
-            double hitY = Mth.clamp(eyesPos.y - pitchTangent * distance, minY, maxY);
+            double hitY = Math.clamp(eyesPos.y - pitchTangent * distance, minY, maxY);
             return new Vec3(hitX, hitY, planeZ);
         }
 
@@ -2241,7 +2241,7 @@ public class Scaffold extends Module {
                 preferredDistance = currentPitchDistance;
         }
 
-        double distance = Mth.clamp(preferredDistance, minDistance, maxDistance);
+        double distance = Math.clamp(preferredDistance, minDistance, maxDistance);
         return new Vec3(
                 eyesPos.x + directionX * distance,
                 planeY,
@@ -2379,14 +2379,14 @@ public class Scaffold extends Module {
         float biasSpread = MATH_HUMAN_SPEED_BIAS * 0.5F;
         double lowScore = mathMovementTransitionScoreAtHumanizedSpeed(
                 currentYaw, yawDifference, movementYaw,
-                Mth.clamp(humanizedMathSpeedBias - biasSpread, -MATH_HUMAN_SPEED_BIAS, MATH_HUMAN_SPEED_BIAS)
+                Math.clamp(humanizedMathSpeedBias - biasSpread, -MATH_HUMAN_SPEED_BIAS, MATH_HUMAN_SPEED_BIAS)
         );
         double expectedScore = mathMovementTransitionScoreAtHumanizedSpeed(
                 currentYaw, yawDifference, movementYaw, humanizedMathSpeedBias
         );
         double highScore = mathMovementTransitionScoreAtHumanizedSpeed(
                 currentYaw, yawDifference, movementYaw,
-                Mth.clamp(humanizedMathSpeedBias + biasSpread, -MATH_HUMAN_SPEED_BIAS, MATH_HUMAN_SPEED_BIAS)
+                Math.clamp(humanizedMathSpeedBias + biasSpread, -MATH_HUMAN_SPEED_BIAS, MATH_HUMAN_SPEED_BIAS)
         );
         return (lowScore + expectedScore * 2.0D + highScore) * 0.25D;
     }
@@ -2464,7 +2464,7 @@ public class Scaffold extends Module {
                 player.getDeltaMovement().x,
                 player.getDeltaMovement().z
         );
-        double speedFactor = Mth.clamp(horizontalSpeed / 0.28D, 0.35D, 1.5D);
+        double speedFactor = Math.clamp(horizontalSpeed / 0.28D, 0.35D, 1.5D);
         if (!player.onGround())
             speedFactor *= 1.15D;
         return speedFactor;
@@ -2767,8 +2767,8 @@ public class Scaffold extends Module {
     }
 
     private float getJitteredRotationSpeed(float min, float max, RotationSpeedJitterState state) {
-        float lowerBound = Mth.clamp(Math.min(min, max), 0.0F, 180.0F);
-        float upperBound = Mth.clamp(Math.max(min, max), lowerBound, 180.0F);
+        float lowerBound = Math.clamp(Math.min(min, max), 0.0F, 180.0F);
+        float upperBound = Math.clamp(Math.max(min, max), lowerBound, 180.0F);
         float midpoint = (lowerBound + upperBound) * 0.5F;
         if (!jitter.get() || upperBound - lowerBound <= MATH_MOVEMENT_ALIGNMENT_EPSILON) {
             state.reset();
@@ -2781,7 +2781,7 @@ public class Scaffold extends Module {
             return state.speed;
 
         state.speed = Float.isFinite(state.speed)
-                ? Mth.clamp(state.speed, lowerBound, upperBound)
+                ? Math.clamp(state.speed, lowerBound, upperBound)
                 : midpoint;
         if (!Float.isFinite(state.targetSpeed) || currentTick >= state.refreshTick) {
             state.targetSpeed = (RandomUtil.nextFloat(lowerBound, upperBound)
@@ -2791,11 +2791,11 @@ public class Scaffold extends Module {
                     ROTATION_SPEED_JITTER_MAX_TICKS
             );
         } else {
-            state.targetSpeed = Mth.clamp(state.targetSpeed, lowerBound, upperBound);
+            state.targetSpeed = Math.clamp(state.targetSpeed, lowerBound, upperBound);
         }
 
         float maxChange = Math.max(0.75F, (upperBound - lowerBound) * 0.12F);
-        state.speed += Mth.clamp(state.targetSpeed - state.speed, -maxChange, maxChange);
+        state.speed += Math.clamp(state.targetSpeed - state.speed, -maxChange, maxChange);
         state.updateTick = currentTick;
         return state.speed;
     }
@@ -2962,8 +2962,8 @@ public class Scaffold extends Module {
         if (Math.abs(delta) <= 1.0F)
             return 0.0F;
 
-        float clamped = Mth.clamp(delta, -180.0F, 180.0F);
-        float damping = Mth.clamp(RandomUtil.nextFloat(-0.1F, 0.1F), 0.0F, 1.0F);
+        float clamped = Math.clamp(delta, -180.0F, 180.0F);
+        float damping = Math.clamp(RandomUtil.nextFloat(-0.1F, 0.1F), 0.0F, 1.0F);
         return clamped * (1.0F - damping * 0.5F);
     }
 
@@ -3001,8 +3001,8 @@ public class Scaffold extends Module {
     }
 
     private static double mathPreRotationLeadDistance(double speed) {
-        double baseLeadDistance = Mth.clamp(Math.max(0.35D, speed * 2.0D + 0.15D), 0.35D, 0.85D);
-        return baseLeadDistance * Mth.clamp((double) preRotationLead.get(), 0.0D, 2.0D);
+        double baseLeadDistance = Math.clamp(Math.max(0.35D, speed * 2.0D + 0.15D), 0.35D, 0.85D);
+        return baseLeadDistance * Math.clamp((double) preRotationLead.get(), 0.0D, 2.0D);
     }
 
     private Vec3 getPreRotationDirection() {
@@ -3226,9 +3226,9 @@ public class Scaffold extends Module {
 
     private static Vec3 clampedPlacementFaceHit(Vec3 hitPos, BlockPos neighbour, Direction side) {
         double inset = MATH_SAFE_HIT_INSET + MATH_ALIGNED_RAY_EPSILON * 2.0D;
-        double x = Mth.clamp(hitPos.x, neighbour.getX() + inset, neighbour.getX() + 1.0D - inset);
-        double y = Mth.clamp(hitPos.y, neighbour.getY() + inset, neighbour.getY() + 1.0D - inset);
-        double z = Mth.clamp(hitPos.z, neighbour.getZ() + inset, neighbour.getZ() + 1.0D - inset);
+        double x = Math.clamp(hitPos.x, neighbour.getX() + inset, neighbour.getX() + 1.0D - inset);
+        double y = Math.clamp(hitPos.y, neighbour.getY() + inset, neighbour.getY() + 1.0D - inset);
+        double z = Math.clamp(hitPos.z, neighbour.getZ() + inset, neighbour.getZ() + 1.0D - inset);
 
         if (side == Direction.EAST)
             x = neighbour.getX() + 1.0D;
@@ -3252,7 +3252,7 @@ public class Scaffold extends Module {
                 player.getDeltaMovement().x,
                 player.getDeltaMovement().z
         );
-        double movementScale = 1.0D - Mth.clamp(horizontalSpeed / 0.28D, 0.0D, 1.0D) * 0.45D;
+        double movementScale = 1.0D - Math.clamp(horizontalSpeed / 0.28D, 0.0D, 1.0D) * 0.45D;
         if (isTellyMode())
             movementScale *= 0.75D;
         return radius * movementScale;
@@ -3315,11 +3315,11 @@ public class Scaffold extends Module {
         if (max <= 0.0F)
             return 0.0F;
 
-        float progress = Mth.clamp(difference / fullSpeedDifference, 0.0F, 1.0F);
+        float progress = Math.clamp(difference / fullSpeedDifference, 0.0F, 1.0F);
         float easedProgress = progress * progress * (3.0F - 2.0F * progress);
         float fraction = minimumFraction + (1.0F - minimumFraction) * easedProgress
                 + speedBias;
-        return Mth.clamp(min + (max - min) * fraction, min, max);
+        return Math.clamp(min + (max - min) * fraction, min, max);
     }
 
     private static float approachHumanizedSpeed(float current, float target, float initial,
@@ -3327,7 +3327,7 @@ public class Scaffold extends Module {
         if (!Float.isFinite(current))
             current = initial;
         float difference = target - current;
-        return current + Mth.clamp(difference, -deceleration, acceleration);
+        return current + Math.clamp(difference, -deceleration, acceleration);
     }
 
     private static float[] mathPitchSpeedBounds() {
@@ -3427,7 +3427,7 @@ public class Scaffold extends Module {
         float pitch = (float) (-(Mth.atan2(diff.y, xzDist) * (180.0 / Math.PI)));
 
         yaw = Mth.wrapDegrees(yaw);
-        pitch = Mth.clamp(pitch, -90.0f, 90.0f);
+        pitch = Math.clamp(pitch, -90.0f, 90.0f);
 
         return new float[]{yaw, pitch};
     }

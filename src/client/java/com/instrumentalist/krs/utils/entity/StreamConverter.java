@@ -5,10 +5,8 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.platform.NativeImage;
 import javax.imageio.ImageIO;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import com.instrumentalist.krs.utils.render.TexturePixels;
 import net.minecraft.client.renderer.texture.TextureContents;
-import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import java.awt.*;
@@ -68,10 +66,7 @@ public class StreamConverter implements IMinecraft {
         NativeImage nativeImage = null;
         TextureContents textureContents = null;
         try {
-            TextureManager textureManager = mc.getTextureManager();
-            AbstractTexture texture = textureManager.getTexture(skinIdentifier);
-            if (texture instanceof DynamicTexture dynamicTexture)
-                nativeImage = dynamicTexture.getPixels();
+            nativeImage = TexturePixels.get(skinIdentifier);
 
             if (nativeImage == null) {
                 textureContents = TextureContents.load(mc.getResourceManager(), skinIdentifier);

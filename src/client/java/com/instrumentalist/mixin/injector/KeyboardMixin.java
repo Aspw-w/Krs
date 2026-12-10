@@ -9,6 +9,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import xyz.breadloaf.imguimc.imgui.ImguiLoader;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.minecraft.client.InputType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.KeyboardHandler;
 import net.minecraft.client.input.CharacterEvent;
@@ -35,6 +38,17 @@ public abstract class KeyboardMixin {
             final KeyboardEvent event = new KeyboardEvent(keyEvent.key(), action);
             Client.eventManager.call(event);
         }
+    }
+
+    @WrapOperation(method = "keyPress", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;setLastInputType(Lnet/minecraft/client/InputType;)V"))
+    private void krs$blockKeyboardInputType(Minecraft instance, InputType inputType, Operation<Void> original) {
+        if (!GuiInputBlocker.shouldBlockKeyboardNavigation(instance.gui.screen())) {
+            original.call(instance, inputType);
+            return;
+        }
+
+        if (instance.getLastInputType().isKeyboard())
+            original.call(instance, InputType.MOUSE);
     }
 
     @Inject(method = "charTyped", at = @At("HEAD"), cancellable = true)

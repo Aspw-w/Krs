@@ -23,8 +23,8 @@ public abstract class DisconnectedScreenMixin extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-        super.extractRenderState(context, mouseX, mouseY, delta);
+    public void extractRenderState(GuiGraphicsExtractor context) {
+        super.extractRenderState(context);
 
         if (Client.nanoVgManager == null || !ConnectionDetailsPanel.hasSnapshot())
             return;

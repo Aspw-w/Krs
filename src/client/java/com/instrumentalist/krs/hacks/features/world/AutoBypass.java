@@ -12,9 +12,13 @@ import com.instrumentalist.krs.utils.value.TextValue;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import com.instrumentalist.krs.utils.input.Keys;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 
@@ -117,7 +121,15 @@ public class AutoBypass extends Module {
     private static ClickEvent.RunCommand findClickHereCommand(Component message) {
         ClickEvent.RunCommand firstCommand = null;
 
-        for (Component part : message.toFlatList()) {
+        List<Component> parts = new ArrayList<>();
+        message.visitUnbounded((style, contents) -> {
+            if (!contents.isEmpty())
+                parts.add(Component.literal(contents).withStyle(style));
+
+            return Optional.empty();
+        }, Style.EMPTY);
+
+        for (Component part : parts) {
             if (!(part.getStyle().getClickEvent() instanceof ClickEvent.RunCommand command))
                 continue;
 

@@ -105,7 +105,7 @@ public class ServerRotations extends Module {
         float pitchDiff = serverPitch - mc.player.getViewXRot(partialTicks);
         float difference = (float) Math.sqrt(yawDiff * yawDiff + pitchDiff * pitchDiff);
 
-        indicatorAlpha = Mth.clamp((difference - 0.5f) / 2.5f, 0f, 1f);
+        indicatorAlpha = Math.clamp((difference - 0.5f) / 2.5f, 0f, 1f);
         if (indicatorAlpha <= 0f)
             return;
 

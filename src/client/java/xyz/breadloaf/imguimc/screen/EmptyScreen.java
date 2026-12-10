@@ -12,11 +12,11 @@ public class EmptyScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor drawContext) {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor drawContext, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor drawContext) {
     }
 
     @Override

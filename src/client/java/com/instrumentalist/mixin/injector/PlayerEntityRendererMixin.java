@@ -62,13 +62,13 @@ public abstract class PlayerEntityRendererMixin implements IMinecraft {
             double cos = -Mth.cos(angle * ((float)Math.PI / 180F));
 
             state.capeFlap = (float)d1 * 10.0F;
-            state.capeFlap = Mth.clamp(state.capeFlap, -6.0F, 32.0F);
+            state.capeFlap = Math.clamp(state.capeFlap, -6.0F, 32.0F);
 
             state.capeLean = (float)(d0 * sin + d2 * cos) * 100.0F;
             if (state.capeLean < 0.0F) {
                 state.capeLean = 0.0F;
             }
-            state.capeLean = Mth.clamp(state.capeLean, 0.0F, 180.0F);
+            state.capeLean = Math.clamp(state.capeLean, 0.0F, 180.0F);
 
             state.capeLean2 = (float)(d0 * cos - d2 * sin) * 100.0F;
 

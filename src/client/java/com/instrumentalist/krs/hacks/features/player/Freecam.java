@@ -267,7 +267,7 @@ public class Freecam extends Module {
 
     private void selectSlot(int slot) {
         if (changingSpeed)
-            speed.set(Mth.clamp(slot + 1, speed.minimum, speed.maximum));
+            speed.set(Math.clamp(slot + 1, speed.minimum, speed.maximum));
         else if (listingPlayers)
             playerSlot = slot;
         else
@@ -533,7 +533,7 @@ public class Freecam extends Module {
         double dy = entity.getY() - position.y;
         double dz = entity.getZ() - position.z;
         camYaw = (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90f;
-        camPitch = Mth.clamp((float) -(Mth.atan2(dy, Math.sqrt(dx * dx + dz * dz)) * Mth.RAD_TO_DEG), -90f, 90f);
+        camPitch = Math.clamp((float) -(Mth.atan2(dy, Math.sqrt(dx * dx + dz * dz)) * Mth.RAD_TO_DEG), -90f, 90f);
     }
 
     private void moveCamera(Vec3 feet) {
@@ -575,7 +575,7 @@ public class Freecam extends Module {
         float yawDelta = (float) (Math.round(Mth.wrapDegrees(targetYaw - yaw) / step) * step);
         float pitchDelta = (float) (Math.round((targetPitch - pitch) / step) * step);
         player.setYRot(yaw + yawDelta);
-        player.setXRot(Mth.clamp(pitch + pitchDelta, -90f, 90f));
+        player.setXRot(Math.clamp(pitch + pitchDelta, -90f, 90f));
     }
 
     private boolean isKeyDown(KeyMapping key) {
@@ -653,7 +653,7 @@ public class Freecam extends Module {
         }
         camYaw += (float) (deltaYaw * 0.15);
         camPitch += (float) (deltaPitch * 0.15);
-        camPitch = Mth.clamp(camPitch, -90f, 90f);
+        camPitch = Math.clamp(camPitch, -90f, 90f);
     }
 
     public static Vec3 getScaledCamDir(double scale) {

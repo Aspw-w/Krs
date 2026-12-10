@@ -7,6 +7,7 @@ import it.unimi.dsi.fastutil.longs.LongSet;
 import it.unimi.dsi.fastutil.longs.LongSets;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.debug.DebugEntryPosition;
+import net.minecraft.client.gui.components.debug.DebugGroups;
 import net.minecraft.client.gui.components.debug.DebugScreenDisplayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -21,9 +22,6 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-
-import java.util.List;
-import java.util.Locale;
 
 @Mixin(DebugEntryPosition.class)
 public abstract class DebugEntryPositionMixin {
@@ -48,25 +46,46 @@ public abstract class DebugEntryPositionMixin {
             default -> "Invalid";
         };
         LongSet chunks = serverOrClientLevel instanceof ServerLevel serverLevel ? serverLevel.getForceLoadedChunks() : LongSets.EMPTY_SET;
-        displayer.addToGroup(
-                DebugEntryPosition.GROUP,
-                List.of(
-                        String.format(Locale.ROOT, "XYZ: %.3f / %.5f / %.3f", position.x, position.y, position.z),
-                        String.format(Locale.ROOT, "Block: %d %d %d", blockPos.getX(), blockPos.getY(), blockPos.getZ()),
-                        String.format(
-                                Locale.ROOT,
-                                "Chunk: %d %d %d [%d %d in r.%d.%d.mca]",
-                                chunkPos.x(),
-                                SectionPos.blockToSectionCoord(blockPos.getY()),
-                                chunkPos.z(),
-                                chunkPos.getRegionLocalX(),
-                                chunkPos.getRegionLocalZ(),
-                                chunkPos.getRegionX(),
-                                chunkPos.getRegionZ()
-                        ),
-                        String.format(Locale.ROOT, "Facing: %s (%s) (%.1f / %.1f)", direction, faceString, Mth.wrapDegrees(yaw), Mth.wrapDegrees(pitch)),
-                        minecraft.level.dimension().identifier() + " FC: " + chunks.size()
-                )
+        displayer.addFactToGroup(
+                DebugGroups.POSITION,
+                "XYZ",
+                fact -> fact.formattedValue("%.3f", position.x)
+                        .text(" / ")
+                        .formattedValue("%.5f", position.y)
+                        .text(" / ")
+                        .formattedValue("%.3f", position.z)
         );
+        displayer.addFactToGroup(DebugGroups.POSITION, "Block", fact -> fact.value(blockPos.getX()).text(" ").value(blockPos.getY()).text(" ").value(blockPos.getZ()));
+        displayer.addFactToGroup(
+                DebugGroups.POSITION,
+                "Chunk",
+                fact -> fact.value(chunkPos.x())
+                        .text(" ")
+                        .value(SectionPos.blockToSectionCoord(blockPos.getY()))
+                        .text(" ")
+                        .value(chunkPos.z())
+                        .text(" [")
+                        .value(chunkPos.getRegionLocalX())
+                        .text(" ")
+                        .value(chunkPos.getRegionLocalZ())
+                        .text(" in ")
+                        .formattedValue("r.%d.%d.mca", chunkPos.getRegionX(), chunkPos.getRegionZ())
+                        .text("]")
+        );
+        displayer.addFactToGroup(
+                DebugGroups.POSITION,
+                "Facing",
+                fact -> fact.value(direction.toString())
+                        .text(" (")
+                        .value(faceString)
+                        .text(") (")
+                        .formattedValue("%.1f", Mth.wrapDegrees(yaw))
+                        .text(" / ")
+                        .formattedValue("%.1f", Mth.wrapDegrees(pitch))
+                        .text(")")
+        );
+        displayer.addFactToGroup(DebugGroups.POSITION, "Dimension", fact -> fact.value(minecraft.level.dimension().identifier().toString()));
+        if (!chunks.isEmpty())
+            displayer.addFactToGroup(DebugGroups.POSITION, "Forced Chunks", fact -> fact.value(chunks.size()));
     }
 }

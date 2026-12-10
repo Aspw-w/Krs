@@ -1,11 +1,14 @@
 package com.instrumentalist.krs.utils;
 
 import com.instrumentalist.krs.hacks.ModuleManager;
+import com.instrumentalist.krs.hacks.features.movement.InventoryMove;
+import com.instrumentalist.krs.screen.CustomTitleScreen;
 import com.instrumentalist.krs.screen.NanoVGClickGuiScreen;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
 import com.instrumentalist.krs.utils.input.Keys;
 import xyz.breadloaf.imguimc.imgui.ImguiLoader;
 
@@ -14,6 +17,12 @@ public final class GuiInputBlocker implements IMinecraft {
     private static boolean physicalSneakDown;
 
     private GuiInputBlocker() {
+    }
+
+    public static boolean shouldBlockKeyboardNavigation(Screen screen) {
+        if (screen instanceof NanoVGClickGuiScreen || screen instanceof CustomTitleScreen)
+            return true;
+        return screen != null && InventoryMove.canMoveFreely(screen) && !screen.isInputCaptured();
     }
 
     public static boolean shouldBlockMinecraftMouse() {

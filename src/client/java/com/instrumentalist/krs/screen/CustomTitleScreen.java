@@ -417,14 +417,17 @@ public class CustomTitleScreen extends Screen implements IMinecraft {
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    public void extractBackground(GuiGraphicsExtractor context) {
         TitleBackground.render(context, this.width, this.height);
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
+    public void extractRenderState(GuiGraphicsExtractor context) {
         if (Client.nanoVgManager == null)
             return;
+
+        int mouseX = context.mouseX();
+        int mouseY = context.mouseY();
 
         context.requestCursor(resolveMenuCursor(mouseX, mouseY));
 
@@ -540,7 +543,7 @@ public class CustomTitleScreen extends Screen implements IMinecraft {
                         case "Friends":
                             OnlineOptionsScreen.confirmFriendsListEnabled(
                                     mc,
-                                    () -> mc.gui.setScreen(new FriendsOverlayScreen(this)),
+                                    () -> mc.gui.setScreen(new FriendsOverlayScreen(mc, this)),
                                     this
                             );
                             return true;

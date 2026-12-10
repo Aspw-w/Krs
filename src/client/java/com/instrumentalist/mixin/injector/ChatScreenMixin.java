@@ -90,17 +90,17 @@ public abstract class ChatScreenMixin extends Screen implements IMinecraft {
     protected EditBox input;
 
     @Inject(method = "extractRenderState", at = @At("HEAD"))
-    private void krs$beginChatScreenLayer(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
+    private void krs$beginChatScreenLayer(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         VanillaHudStyle.beginChatScreen(graphics, Interface.styleChat(), input);
     }
 
     @Inject(method = "extractRenderState", at = @At("RETURN"))
-    private void krs$endChatScreenLayer(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
+    private void krs$endChatScreenLayer(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         VanillaHudStyle.endChatScreen();
     }
 
-    @Inject(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/ChatComponent;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V", shift = At.Shift.AFTER))
-    private void krs$beginChatOverlayLayer(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
+    @Inject(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/components/ChatComponent;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;ILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V", shift = At.Shift.AFTER))
+    private void krs$beginChatOverlayLayer(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         VanillaHudStyle.beginChatOverlay(graphics);
     }
 

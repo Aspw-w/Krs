@@ -4,6 +4,7 @@ import com.instrumentalist.krs.hacks.ModuleManager;
 import com.instrumentalist.krs.hacks.features.render.CustomModel;
 import com.instrumentalist.krs.hacks.features.render.ESP;
 import com.instrumentalist.krs.utils.ChatUtil;
+import com.instrumentalist.krs.utils.render.TexturePixels;
 import com.instrumentalist.mixin.oringo.IEntityRenderState;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -14,9 +15,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import net.minecraft.client.renderer.BindGroupLayouts;
-import net.minecraft.client.renderer.RenderPipelines;
+import com.mojang.renderpearl.api.pipeline.DepthStencilState;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.variant.EntityRenderPipelineVariant;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
@@ -25,7 +27,8 @@ import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
@@ -214,27 +217,36 @@ public final class CustomModelRenderer {
         loaded.whiteTexture = register("custom_model/" + id + "_white", white);
     }
 
+    private static final Map<Identifier, TextureResources> TEXTURES = new HashMap<>();
+
     private static Identifier register(String path, NativeImage image) {
         Identifier identifier = Identifier.fromNamespaceAndPath("krs", path);
-        DynamicTexture texture = new DynamicTexture(() -> "krs " + path, image) {
-            {
-                sampler = RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR);
-            }
-        };
-        Minecraft.getInstance().getTextureManager().register(identifier, texture);
+        TextureResources texture = TextureResources.from2dImage(() -> "krs " + path, image, RenderSystem.getSamplerCache().getRepeat(FilterMode.LINEAR));
+        Minecraft.getInstance().getTextureManager().registerProvider(identifier, new ExternalTextureProvider(texture));
+        TexturePixels.put(identifier, image);
+        TextureResources previous = TEXTURES.put(identifier, texture);
+        if (previous != null)
+            previous.close();
         return identifier;
+    }
+
+    private static void release(Identifier identifier) {
+        Minecraft.getInstance().getTextureManager().release(identifier);
+        TextureResources texture = TEXTURES.remove(identifier);
+        if (texture != null)
+            texture.close();
+        TexturePixels.remove(identifier);
     }
 
     private static void releaseTextures(LoadedModel loaded) {
         if (loaded.textureIds == null)
             return;
-        var textureManager = Minecraft.getInstance().getTextureManager();
         for (Identifier id : loaded.textureIds) {
-            textureManager.release(id);
+            release(id);
             SHADED_TYPES.remove(id);
             SHADED_TRANSLUCENT_TYPES.remove(id);
         }
-        textureManager.release(loaded.whiteTexture);
+        release(loaded.whiteTexture);
         loaded.textureIds = null;
     }
 
@@ -692,31 +704,45 @@ public final class CustomModelRenderer {
         return SHADOW_LEVEL + (1.0f - SHADOW_LEVEL) * lit;
     }
 
-    private static final RenderPipeline SHADED_CUTOUT = RenderPipelines.register(
-            RenderPipeline.builder(RenderPipelines.ENTITY_SNIPPET)
-                    .withLocation(Identifier.fromNamespaceAndPath("krs", "pipeline/custom_model_cutout"))
-                    .withShaderDefine("ALPHA_CUTOUT", 0.1f)
-                    .withShaderDefine("NO_CARDINAL_LIGHTING")
-                    .withBindGroupLayout(BindGroupLayouts.SAMPLER1)
-                    .withCull(false)
-                    .withColorTargetState(ColorTargetState.DEFAULT)
-                    .build());
-    private static final RenderPipeline SHADED_TRANSLUCENT = RenderPipelines.register(
-            RenderPipeline.builder(RenderPipelines.ENTITY_SNIPPET)
-                    .withLocation(Identifier.fromNamespaceAndPath("krs", "pipeline/custom_model_translucent"))
-                    .withShaderDefine("ALPHA_CUTOUT", 0.1f)
-                    .withShaderDefine("NO_CARDINAL_LIGHTING")
-                    .withBindGroupLayout(BindGroupLayouts.SAMPLER1)
-                    .withCull(false)
-                    .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-                    .build());
+    private static final RenderPipeline SHADED_CUTOUT = RenderPipelines.entity(new RenderPipelines.EntityParameters(
+            new EntityRenderPipelineVariant(
+                    "krs_custom_model_cutout",
+                    ColorTargetState.DEFAULT,
+                    DepthStencilState.DEFAULT,
+                    EntityRenderPipelineVariant.Lighting.NONE,
+                    false,
+                    true,
+                    true,
+                    false,
+                    false,
+                    false,
+                    false,
+                    false,
+                    false
+            ), null));
+    private static final RenderPipeline SHADED_TRANSLUCENT = RenderPipelines.entity(new RenderPipelines.EntityParameters(
+            new EntityRenderPipelineVariant(
+                    "krs_custom_model_translucent",
+                    new ColorTargetState(BlendFunction.TRANSLUCENT),
+                    DepthStencilState.DEFAULT,
+                    EntityRenderPipelineVariant.Lighting.NONE,
+                    false,
+                    true,
+                    true,
+                    false,
+                    false,
+                    false,
+                    false,
+                    false,
+                    false
+            ), null));
 
     static {
         try {
             var copy = Class.forName("net.irisshaders.iris.pipeline.IrisPipelines")
                     .getMethod("copyPipeline", RenderPipeline.class, RenderPipeline.class);
-            copy.invoke(null, RenderPipelines.ENTITY_CUTOUT, SHADED_CUTOUT);
-            copy.invoke(null, RenderPipelines.ENTITY_TRANSLUCENT, SHADED_TRANSLUCENT);
+            copy.invoke(null, RenderPipelines.entity(new RenderPipelines.EntityParameters(EntityRenderPipelineVariant.CUTOUT, null)), SHADED_CUTOUT);
+            copy.invoke(null, RenderPipelines.entity(new RenderPipelines.EntityParameters(EntityRenderPipelineVariant.TRANSLUCENT, null)), SHADED_TRANSLUCENT);
         } catch (ReflectiveOperationException | LinkageError ignored) {
         }
     }
@@ -726,7 +752,7 @@ public final class CustomModelRenderer {
 
     private static RenderType shadedTranslucent(Identifier texture) {
         return SHADED_TRANSLUCENT_TYPES.computeIfAbsent(texture, tex -> RenderType.create("krs_custom_model_translucent",
-                RenderSetup.builder(SHADED_TRANSLUCENT)
+                RenderSetup.nonOitBuilder(SHADED_TRANSLUCENT)
                         .withTexture("Sampler0", tex)
                         .useLightmap()
                         .useOverlay()
@@ -738,7 +764,7 @@ public final class CustomModelRenderer {
 
     private static RenderType shadedCutout(Identifier texture) {
         return SHADED_TYPES.computeIfAbsent(texture, tex -> RenderType.create("krs_custom_model",
-                RenderSetup.builder(SHADED_CUTOUT)
+                RenderSetup.nonOitBuilder(SHADED_CUTOUT)
                         .withTexture("Sampler0", tex)
                         .useLightmap()
                         .useOverlay()

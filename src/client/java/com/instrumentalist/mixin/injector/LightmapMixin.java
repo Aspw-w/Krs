@@ -34,7 +34,7 @@ public abstract class LightmapMixin {
         for (int i = 0; i < 256; ++i)
             krs$legacyLightmap.setPixel(i % 16, i / 16, LegacyRenderer.lightmapColors[i]);
 
-        RenderSystem.getDevice().createCommandEncoder().writeToTexture(this.texture, krs$legacyLightmap);
+        krs$legacyLightmap.writeToGpuTexture(RenderSystem.getDevice().createCommandEncoder(), this.texture);
         LegacyRenderer.lightmapPending = false;
         ci.cancel();
     }

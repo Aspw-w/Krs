@@ -76,12 +76,12 @@ public class AimAssist extends Module {
         float targetPitch = (float) -(Mth.atan2(delta.y, Math.sqrt(delta.x * delta.x + delta.z * delta.z)) * Mth.RAD_TO_DEG);
 
         float step = speed.get() * frameSeconds;
-        float yawStep = Mth.clamp(Mth.wrapDegrees(targetYaw - player.getYRot()), -step, step);
+        float yawStep = Math.clamp(Mth.wrapDegrees(targetYaw - player.getYRot()), -step, step);
         player.setYRot(player.getYRot() + yawStep);
         player.yRotO += yawStep;
 
         if (vertical.get()) {
-            float pitch = Mth.clamp(player.getXRot() + Mth.clamp(targetPitch - player.getXRot(), -step, step), -90f, 90f);
+            float pitch = Math.clamp(player.getXRot() + Math.clamp(targetPitch - player.getXRot(), -step, step), -90f, 90f);
             player.xRotO += pitch - player.getXRot();
             player.setXRot(pitch);
         }
@@ -122,9 +122,9 @@ public class AimAssist extends Module {
 
     private static Vec3 closestPoint(AABB box, Vec3 point) {
         return new Vec3(
-                Mth.clamp(point.x, box.minX, box.maxX),
-                Mth.clamp(point.y, box.minY + (box.maxY - box.minY) * 0.25D, box.maxY - (box.maxY - box.minY) * 0.1D),
-                Mth.clamp(point.z, box.minZ, box.maxZ)
+                Math.clamp(point.x, box.minX, box.maxX),
+                Math.clamp(point.y, box.minY + (box.maxY - box.minY) * 0.25D, box.maxY - (box.maxY - box.minY) * 0.1D),
+                Math.clamp(point.z, box.minZ, box.maxZ)
         );
     }
 }

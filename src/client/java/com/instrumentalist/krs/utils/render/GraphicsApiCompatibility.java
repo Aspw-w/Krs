@@ -7,7 +7,7 @@ import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.GpuFence;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.device.GpuDevice;
@@ -19,6 +19,7 @@ import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BindGroupLayouts;
+import net.minecraft.client.renderer.RenderPassLayouts;
 import net.minecraft.resources.Identifier;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
@@ -119,7 +120,7 @@ public final class GraphicsApiCompatibility {
 
     private static final RenderPipeline COMPOSITE_PIPELINE = RenderPipeline.builder()
             .withLocation(Identifier.fromNamespaceAndPath("krs", "pipeline/legacy_ui_composite"))
-            .withVertexShader("core/screenquad")
+            .withVertexShader("core/screentriangle")
             .withFragmentShader("core/blit_screen")
             .withBindGroupLayout(BindGroupLayouts.IN_SAMPLER)
             .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA))
@@ -128,7 +129,7 @@ public final class GraphicsApiCompatibility {
 
     private static final RenderPipeline BACKDROP_PIPELINE = RenderPipeline.builder()
             .withLocation(Identifier.fromNamespaceAndPath("krs", "pipeline/legacy_ui_backdrop"))
-            .withVertexShader("core/screenquad")
+            .withVertexShader("core/screentriangle")
             .withFragmentShader("core/blit_screen")
             .withBindGroupLayout(BindGroupLayouts.IN_SAMPLER)
             .withColorTargetState(ColorTargetState.DEFAULT)
@@ -988,8 +989,8 @@ public final class GraphicsApiCompatibility {
         }
 
         CommandEncoder encoder = device.createCommandEncoder();
-        try (RenderPass pass = encoder.createRenderPass(() -> "Krs legacy UI backdrop", backdrop.textureView, Optional.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(BACKDROP_PIPELINE));
+        try (RenderPass pass = encoder.createRenderPass(() -> "Krs legacy UI backdrop", RenderPassLayouts.COLOR_ONLY, backdrop.textureView, Optional.empty())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(BACKDROP_PIPELINE, pass.activeSubpass()));
             pass.setUniform("InSampler", target.getColorTextureView(),
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             pass.draw(3, 1, 0, 0);
@@ -999,7 +1000,8 @@ public final class GraphicsApiCompatibility {
         capture.state = BACKDROP_IN_FLIGHT;
         capture.capturedNanos = now;
         capture.sequence = ++backdrop.nextSequence;
-        encoder.copyTextureToBuffer(backdrop.texture, capture.buffer, 0L, () -> capture.state = BACKDROP_READY, 0);
+        encoder.copyTextureToBuffer(backdrop.texture, capture.buffer, 0L, 0);
+        RenderSystem.queueFencedTask(() -> capture.state = BACKDROP_READY);
     }
 
     private static void uploadReadyBackdrop(Backdrop backdrop) {
@@ -1463,10 +1465,10 @@ public final class GraphicsApiCompatibility {
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         GpuTextureView depthView = target.getDepthTextureView();
         try (RenderPass pass = depthView == null
-                ? encoder.createRenderPass(() -> "Krs legacy UI composite", target.getColorTextureView(), Optional.empty())
-                : encoder.createRenderPass(() -> "Krs legacy UI composite", target.getColorTextureView(), Optional.empty(),
+                ? encoder.createRenderPass(() -> "Krs legacy UI composite", RenderPassLayouts.COLOR_ONLY, target.getColorTextureView(), Optional.empty())
+                : encoder.createRenderPass(() -> "Krs legacy UI composite", RenderPassLayouts.COLOR_DEPTH, target.getColorTextureView(), Optional.empty(),
                         depthView, OptionalDouble.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(COMPOSITE_PIPELINE));
+            pass.setPipeline(RenderSystem.getCompiledPipeline(COMPOSITE_PIPELINE, pass.activeSubpass()));
             pass.setUniform("InSampler", cache.textureViews[textureIndex],
                     RenderSystem.getSamplerCache().getClampToEdge(
                             width == target.width && height == target.height ? FilterMode.NEAREST : FilterMode.LINEAR

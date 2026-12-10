@@ -5,7 +5,7 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.instrumentalist.krs.utils.render.VanillaHudStyle;
 import net.minecraft.client.gui.Font;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTextTooltip;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent;
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
@@ -28,7 +28,7 @@ public abstract class GuiGraphicsExtractorMixin {
 
     @Inject(method = "tooltip", at = @At("HEAD"), cancellable = true)
     private void krs$styledTooltip(Font font, List<ClientTooltipComponent> lines, int xo, int yo, ClientTooltipPositioner positioner,
-                                   @Nullable Identifier style, boolean extraSpaceAfterFirstLine, CallbackInfo ci) {
+                                   @Nullable Identifier style, int extraSpaceAfterFirstLine, CallbackInfo ci) {
         List<FormattedCharSequence> texts = new ArrayList<>(lines.size());
         for (ClientTooltipComponent line : lines) {
             if (!(line instanceof ClientTextTooltip textLine))
@@ -45,8 +45,8 @@ public abstract class GuiGraphicsExtractorMixin {
             ci.cancel();
     }
 
-    @Inject(method = "blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIIII)V", at = @At("HEAD"), cancellable = true)
-    private void krs$styledToastBackground(RenderPipeline pipeline, Identifier sprite, int x, int y, int width, int height, int color, CallbackInfo ci) {
+    @Inject(method = "blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIIII)V", at = @At("HEAD"), cancellable = true)
+    private void krs$styledToastBackground(GuiPipeline pipeline, Identifier sprite, int x, int y, int width, int height, int color, CallbackInfo ci) {
         if (VanillaHudStyle.toastBackground((GuiGraphicsExtractor) (Object) this, x, y, width, height))
             ci.cancel();
     }

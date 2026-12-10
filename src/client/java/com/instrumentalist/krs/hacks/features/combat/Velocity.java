@@ -493,9 +493,9 @@ public class Velocity extends Module {
 
     private static Vec3 closestPointOnBox(Vec3 point, AABB box) {
         return new Vec3(
-                Mth.clamp(point.x, box.minX, box.maxX),
-                Mth.clamp(point.y, box.minY, box.maxY),
-                Mth.clamp(point.z, box.minZ, box.maxZ)
+                Math.clamp(point.x, box.minX, box.maxX),
+                Math.clamp(point.y, box.minY, box.maxY),
+                Math.clamp(point.z, box.minZ, box.maxZ)
         );
     }
 
@@ -530,7 +530,7 @@ public class Velocity extends Module {
 
     private static int computePredictionReduceTicks(int encodedX, int encodedZ) {
         double estimatedTicks = 6.43153527E-4D * Math.hypot(encodedX, encodedZ) + 2.9419087136D;
-        return (int) Mth.clamp(Math.round(estimatedTicks), 1L, 10L);
+        return (int) Math.clamp(Math.round(estimatedTicks), 1L, 10L);
     }
 
     private void flushPredictionPackets() {

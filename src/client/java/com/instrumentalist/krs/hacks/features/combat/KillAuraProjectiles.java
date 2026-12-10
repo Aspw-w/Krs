@@ -282,7 +282,7 @@ final class KillAuraProjectiles {
     }
 
     private static double[] rodHeightAt(double elevationDegrees, double horizontal) {
-        double slope = Mth.clamp(Math.tan(Math.toRadians(elevationDegrees)), -5.0D, 5.0D);
+        double slope = Math.clamp(Math.tan(Math.toRadians(elevationDegrees)), -5.0D, 5.0D);
         double factor = 0.6D / Math.sqrt(1.0D + slope * slope) + 0.5D;
         double vx = factor;
         double vy = slope * factor;

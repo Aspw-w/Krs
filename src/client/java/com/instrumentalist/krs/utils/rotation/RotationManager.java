@@ -172,7 +172,7 @@ public class RotationManager {
         updateRotations();
 
         clientYaw = yaw;
-        clientPitch = Mth.clamp(pitch, -90.0f, 90.0f);
+        clientPitch = Math.clamp(pitch, -90.0f, 90.0f);
         recordServerRotation(clientYaw, clientPitch);
         isRotating = false;
         isReturning = false;
@@ -342,9 +342,9 @@ public class RotationManager {
         if (simple) {
             Vec3 eyePos = mc.player.getEyePosition();
             AABB boundingBox = getBlockBoundingBox(pos);
-            double clampedX = Mth.clamp(eyePos.x, boundingBox.minX, boundingBox.maxX);
-            double clampedY = Mth.clamp(eyePos.y, boundingBox.minY, boundingBox.maxY);
-            double clampedZ = Mth.clamp(eyePos.z, boundingBox.minZ, boundingBox.maxZ);
+            double clampedX = Math.clamp(eyePos.x, boundingBox.minX, boundingBox.maxX);
+            double clampedY = Math.clamp(eyePos.y, boundingBox.minY, boundingBox.maxY);
+            double clampedZ = Math.clamp(eyePos.z, boundingBox.minZ, boundingBox.maxZ);
 
             Vec3 hitVec = new Vec3(clampedX, clampedY, clampedZ);
             Vec3 diff = hitVec.subtract(eyePos);
@@ -407,9 +407,9 @@ public class RotationManager {
         float adjustedYawSpeed = Math.max(0.0f, yawSpeed);
         float adjustedPitchSpeed = Math.max(0.0f, pitchSpeed);
         float yawDiff = Mth.wrapDegrees(targetYaw - clientYaw);
-        float pitchDiff = clampPitch ? Mth.clamp(targetPitch, -90.0f, 90.0f) - clientPitch : targetPitch - clientPitch;
-        float yawStep = Mth.clamp(yawDiff, -adjustedYawSpeed, adjustedYawSpeed);
-        float pitchStep = Mth.clamp(pitchDiff, -adjustedPitchSpeed, adjustedPitchSpeed);
+        float pitchDiff = clampPitch ? Math.clamp(targetPitch, -90.0f, 90.0f) - clientPitch : targetPitch - clientPitch;
+        float yawStep = Math.clamp(yawDiff, -adjustedYawSpeed, adjustedYawSpeed);
+        float pitchStep = Math.clamp(pitchDiff, -adjustedPitchSpeed, adjustedPitchSpeed);
         float[] fixedRotation = normalizeRotation(
                 clientYaw + yawStep,
                 clientPitch + pitchStep,
@@ -601,7 +601,7 @@ public class RotationManager {
 
     public float[] normalizeRotation(float yaw, float pitch, float currentYaw, float currentPitch, boolean clampPitch) {
         double multiplier = getMouseSensitivityMultiplier();
-        float targetPitch = clampPitch ? Mth.clamp(pitch, -90.0f, 90.0f) : pitch;
+        float targetPitch = clampPitch ? Math.clamp(pitch, -90.0f, 90.0f) : pitch;
         if (multiplier <= 0.0D || !Double.isFinite(multiplier)) {
             return new float[]{yaw, targetPitch};
         }
@@ -612,7 +612,7 @@ public class RotationManager {
         float fixedPitch = currentPitch + mouseDegreesFromDelta(pitchDiff, multiplier);
 
         if (clampPitch) {
-            fixedPitch = Mth.clamp(fixedPitch, -90.0f, 90.0f);
+            fixedPitch = Math.clamp(fixedPitch, -90.0f, 90.0f);
         }
 
         return new float[]{fixedYaw, fixedPitch};
@@ -787,7 +787,7 @@ public class RotationManager {
 
     private void recordServerRotation(float yaw, float pitch) {
         serverYaw = yaw;
-        serverPitch = Mth.clamp(pitch, -90.0f, 90.0f);
+        serverPitch = Math.clamp(pitch, -90.0f, 90.0f);
         serverRotationInitialized = true;
     }
 

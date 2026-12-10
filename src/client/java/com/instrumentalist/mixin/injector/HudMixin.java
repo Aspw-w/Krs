@@ -14,7 +14,6 @@ import java.util.List;
 import com.instrumentalist.krs.hacks.features.render.NoRender;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
 import com.instrumentalist.krs.utils.IMinecraft;
@@ -25,7 +24,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.client.gui.Font;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.resources.Identifier;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -61,28 +60,28 @@ public class HudMixin implements IMinecraft {
     }
 
     @Inject(method = "extractScoreboardSidebar", at = @At("HEAD"), cancellable = true)
-    private void hideScoreboard(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void hideScoreboard(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         if (ModuleManager.getModuleState(HUDHider.class) && HUDHider.board.get()) {
             ci.cancel();
         }
     }
 
     @Inject(method = "extractBossOverlay", at = @At("HEAD"), cancellable = true)
-    private void hideBossBar(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void hideBossBar(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         if (ModuleManager.getModuleState(HUDHider.class) && HUDHider.bos.get()) {
             ci.cancel();
         }
     }
 
     @Inject(method = "extractOverlayMessage", at = @At("HEAD"), cancellable = true)
-    private void hideActionBar(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void hideActionBar(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         if (ModuleManager.getModuleState(HUDHider.class) && HUDHider.bar.get()) {
             ci.cancel();
         }
     }
 
     @Inject(method = "extractTitle", at = @At("HEAD"), cancellable = true)
-    private void hideTitle(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void hideTitle(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         if (ModuleManager.getModuleState(HUDHider.class) && HUDHider.titled.get()) {
             ci.cancel();
         }
@@ -163,12 +162,12 @@ public class HudMixin implements IMinecraft {
     private ItemStack lastToolHighlight;
 
     @Inject(method = "extractHotbarAndDecorations", at = @At("HEAD"))
-    private void krs$beginStyledHotbar(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void krs$beginStyledHotbar(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         VanillaHudStyle.beginHotbar(Interface.styleHotbar());
     }
 
     @Inject(method = "extractHotbarAndDecorations", at = @At("RETURN"))
-    private void krs$endStyledHotbar(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    private void krs$endStyledHotbar(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         VanillaHudStyle.endHotbar(graphics);
     }
 
@@ -196,8 +195,8 @@ public class HudMixin implements IMinecraft {
         VanillaHudStyle.hotbarItemName(name, Math.min(255, toolHighlightTimer * 256f / 10f) / 255f, y);
     }
 
-    @WrapOperation(method = "extractItemHotbar", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"))
-    private void krs$styledHotbarSprite(GuiGraphicsExtractor graphics, RenderPipeline pipeline, Identifier sprite, int x, int y, int width, int height, Operation<Void> original) {
+    @WrapOperation(method = "extractItemHotbar", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIII)V"))
+    private void krs$styledHotbarSprite(GuiGraphicsExtractor graphics, GuiPipeline pipeline, Identifier sprite, int x, int y, int width, int height, Operation<Void> original) {
         if (!VanillaHudStyle.hotbarActive()) {
             original.call(graphics, pipeline, sprite, x, y, width, height);
             return;
@@ -216,8 +215,8 @@ public class HudMixin implements IMinecraft {
             original.call(graphics, pipeline, sprite, x, y, width, height);
     }
 
-    @WrapOperation(method = "extractItemHotbar", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIIIIIII)V"))
-    private void krs$styledHotbarAttackProgress(GuiGraphicsExtractor graphics, RenderPipeline pipeline, Identifier sprite, int textureWidth, int textureHeight, int u, int v, int x, int y, int width, int height, Operation<Void> original) {
+    @WrapOperation(method = "extractItemHotbar", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lnet/minecraft/client/gui/GuiPipeline;Lnet/minecraft/resources/Identifier;IIIIIIII)V"))
+    private void krs$styledHotbarAttackProgress(GuiGraphicsExtractor graphics, GuiPipeline pipeline, Identifier sprite, int textureWidth, int textureHeight, int u, int v, int x, int y, int width, int height, Operation<Void> original) {
         if (VanillaHudStyle.hotbarActive())
             VanillaHudStyle.hotbarAttackProgress(height, textureHeight);
         else
@@ -254,8 +253,8 @@ public class HudMixin implements IMinecraft {
         VanillaHudStyle.markHudSplit(graphics.guiRenderState);
     }
 
-    @Inject(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Hud;extractHotbarAndDecorations(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V", shift = At.Shift.AFTER))
-    private void krs$markHudTextLayer(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+    @Inject(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Hud;extractHotbarAndDecorations(Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V", shift = At.Shift.AFTER))
+    private void krs$markHudTextLayer(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         VanillaHudStyle.markHudTextSplit(graphics);
     }
 }

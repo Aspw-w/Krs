@@ -127,3 +127,6 @@ accessible	method	net/minecraft/world/entity/Display	setViewRange	(F)V
 accessible	field	net/minecraft/client/multiplayer/ClientLevel	skyFlashTime	I
 
 accessible	method	net/minecraft/client/Minecraft	startUseItem	()V
+
+accessible	method	net/minecraft/commands/SuggestionBox	<init>	(Lcom/mojang/brigadier/CommandDispatcher;)V
+accessible	field	net/minecraft/client/multiplayer/ClientLevel$ClientLevelData	isFlat	Z

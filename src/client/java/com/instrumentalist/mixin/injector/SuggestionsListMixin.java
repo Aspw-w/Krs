@@ -50,10 +50,12 @@ public abstract class SuggestionsListMixin {
     public abstract void select(int index);
 
     @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
-    private void krs$customSuggestions(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
+    private void krs$customSuggestions(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         if (!Interface.styleChat() || !VanillaHudStyle.screenRoutingActive())
             return;
         ci.cancel();
+        int mouseX = graphics.mouseX();
+        int mouseY = graphics.mouseY();
 
         CommandSuggestionsAccessor outer = (CommandSuggestionsAccessor) this$0;
         int lineLimit = outer.krs$getSuggestionLineLimit();
@@ -95,12 +97,12 @@ public abstract class SuggestionsListMixin {
     }
 
     @Inject(method = "extractRenderState", at = @At("HEAD"))
-    private void krs$beginStyledSuggestions(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
+    private void krs$beginStyledSuggestions(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         VanillaHudStyle.beginSuggestions(Interface.styleChat());
     }
 
     @Inject(method = "extractRenderState", at = @At("RETURN"))
-    private void krs$endStyledSuggestions(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
+    private void krs$endStyledSuggestions(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         VanillaHudStyle.endSuggestions();
     }
 

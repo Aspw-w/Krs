@@ -309,7 +309,7 @@ public abstract class GameRendererMixin implements DebugOverlayRenderer, IMinecr
         return LegacyRenderer.cardinalLightingType(type);
     }
 
-    @Inject(method = "extractOptions", at = @At("RETURN"))
+    @Inject(method = "extract", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Options;extractRenderState(Lnet/minecraft/client/renderer/state/OptionsRenderState;)V", shift = At.Shift.AFTER))
     private void legacyRendererChunkFadeHook(CallbackInfo ci) {
         if (LegacyRenderer.isNoChunkFadeActive())
             this.gameRenderState.optionsRenderState.chunkSectionFadeInTime = 0.0D;

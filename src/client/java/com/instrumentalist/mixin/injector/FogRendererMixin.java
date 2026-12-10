@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class FogRendererMixin {
 
     @Inject(method = "setupFog", at = @At("RETURN"))
-    private void legacyRendererFogHook(Camera camera, int renderDistanceInChunks, DeltaTracker deltaTracker, float darkenWorldAmount, ClientLevel level, CallbackInfoReturnable<FogData> cir) {
+    private void legacyRendererFogHook(Camera camera, int renderDistanceInChunks, DeltaTracker deltaTracker, float darkenWorldAmount, ClientLevel level, boolean shouldCreateBossFog, CallbackInfoReturnable<FogData> cir) {
         if (!LegacyRenderer.isFogActive() || NoRender.active(NoRender.fog)) return;
 
         LegacyRenderer.applyFog(cir.getReturnValue(), camera, level, renderDistanceInChunks, deltaTracker.getGameTimeDeltaPartialTick(false));

@@ -4,6 +4,7 @@ import com.instrumentalist.krs.configs.ConfigManager;
 import com.instrumentalist.krs.utils.IMinecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.resources.Identifier;
+import net.minecraft.core.Holder;
 import net.minecraft.sounds.SoundEvent;
 
 public final class UiSounds implements IMinecraft {
@@ -28,7 +29,7 @@ public final class UiSounds implements IMinecraft {
         if (mc == null || !ConfigManager.isToggleSoundsEnabled())
             return;
 
-        mc.getSoundManager().play(SimpleSoundInstance.forUI(sound, 1f, VOLUME));
+        mc.getSoundManager().play(SimpleSoundInstance.forUI(Holder.direct(sound), 1f, VOLUME));
     }
 
     private static SoundEvent event(String path) {

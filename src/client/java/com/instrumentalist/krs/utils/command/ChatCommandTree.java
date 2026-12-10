@@ -11,8 +11,8 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.SuggestionBox;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -25,18 +25,19 @@ import java.util.List;
 import java.util.Locale;
 
 public final class ChatCommandTree {
-    private static final Command<ClientSuggestionProvider> NOOP = context -> Command.SINGLE_SUCCESS;
+    private static final Command<SuggestionContext> NOOP = context -> Command.SINGLE_SUCCESS;
     private static final int MAX_SCANCODE = 512;
-    private static CommandDispatcher<ClientSuggestionProvider> dispatcher;
+    private static CommandDispatcher<SuggestionContext> dispatcher;
+    private static SuggestionBox suggestionBox;
     private static List<String> keyNames;
 
-    private static final SuggestionProvider<ClientSuggestionProvider> TOGGLE_MODULES =
-            (context, builder) -> SharedSuggestionProvider.suggest(moduleNames(ModuleManager.modules.stream().filter(module -> !module.isLocked()).toList()), builder);
-    private static final SuggestionProvider<ClientSuggestionProvider> ALL_MODULES =
-            (context, builder) -> SharedSuggestionProvider.suggest(moduleNames(ModuleManager.allModules.stream().filter(Module::isBindable).toList()), builder);
-    private static final SuggestionProvider<ClientSuggestionProvider> KEYS =
-            (context, builder) -> SharedSuggestionProvider.suggest(keyNames(), builder);
-    private static final SuggestionProvider<ClientSuggestionProvider> TP_TARGETS =
+    private static final SuggestionProvider<SuggestionContext> TOGGLE_MODULES =
+            (context, builder) -> SuggestionContext.suggest(moduleNames(ModuleManager.modules.stream().filter(module -> !module.isLocked()).toList()), builder);
+    private static final SuggestionProvider<SuggestionContext> ALL_MODULES =
+            (context, builder) -> SuggestionContext.suggest(moduleNames(ModuleManager.allModules.stream().filter(Module::isBindable).toList()), builder);
+    private static final SuggestionProvider<SuggestionContext> KEYS =
+            (context, builder) -> SuggestionContext.suggest(keyNames(), builder);
+    private static final SuggestionProvider<SuggestionContext> TP_TARGETS =
             (context, builder) -> {
                 List<String> targets = new ArrayList<>();
                 BlockPos looking = lookingBlock();
@@ -45,9 +46,9 @@ public final class ChatCommandTree {
                 targets.add("~ ~ ~");
                 targets.add("~");
                 targets.addAll(playerNames());
-                return SharedSuggestionProvider.suggest(targets, builder);
+                return SuggestionContext.suggest(targets, builder);
             };
-    private static final SuggestionProvider<ClientSuggestionProvider> GOTO_TARGETS =
+    private static final SuggestionProvider<SuggestionContext> GOTO_TARGETS =
             (context, builder) -> {
                 List<String> targets = new ArrayList<>();
                 BlockPos looking = lookingBlock();
@@ -55,9 +56,9 @@ public final class ChatCommandTree {
                     targets.add(looking.getX() + " " + looking.getY() + " " + looking.getZ());
                 targets.add("stop");
                 targets.addAll(playerNames());
-                return SharedSuggestionProvider.suggest(targets, builder);
+                return SuggestionContext.suggest(targets, builder);
             };
-    private static final SuggestionProvider<ClientSuggestionProvider> TP_Y =
+    private static final SuggestionProvider<SuggestionContext> TP_Y =
             (context, builder) -> {
                 List<String> values = new ArrayList<>();
                 BlockPos looking = lookingBlock();
@@ -65,29 +66,35 @@ public final class ChatCommandTree {
                     values.add(looking.getY() + " " + looking.getZ());
                 values.add("~ ~");
                 values.add("~");
-                return SharedSuggestionProvider.suggest(values, builder);
+                return SuggestionContext.suggest(values, builder);
             };
-    private static final SuggestionProvider<ClientSuggestionProvider> TP_Z =
+    private static final SuggestionProvider<SuggestionContext> TP_Z =
             (context, builder) -> {
                 List<String> values = new ArrayList<>();
                 BlockPos looking = lookingBlock();
                 if (looking != null)
                     values.add(String.valueOf(looking.getZ()));
                 values.add("~");
-                return SharedSuggestionProvider.suggest(values, builder);
+                return SuggestionContext.suggest(values, builder);
             };
 
     private ChatCommandTree() {
     }
 
-    public static CommandDispatcher<ClientSuggestionProvider> dispatcher() {
+    public static CommandDispatcher<SuggestionContext> dispatcher() {
         if (dispatcher == null)
             dispatcher = build();
         return dispatcher;
     }
 
-    private static CommandDispatcher<ClientSuggestionProvider> build() {
-        CommandDispatcher<ClientSuggestionProvider> commands = new CommandDispatcher<>();
+    public static SuggestionBox suggestionBox() {
+        if (suggestionBox == null)
+            suggestionBox = new SuggestionBox(dispatcher());
+        return suggestionBox;
+    }
+
+    private static CommandDispatcher<SuggestionContext> build() {
+        CommandDispatcher<SuggestionContext> commands = new CommandDispatcher<>();
 
         for (String name : List.of("help", "commands", "binds", "ign", "name", "crash", "copynbt", "pl", "plugins", "transaction", "session"))
             commands.register(literal(name).executes(NOOP));
@@ -126,11 +133,11 @@ public final class ChatCommandTree {
         return commands;
     }
 
-    private static LiteralArgumentBuilder<ClientSuggestionProvider> literal(String name) {
+    private static LiteralArgumentBuilder<SuggestionContext> literal(String name) {
         return LiteralArgumentBuilder.literal(name);
     }
 
-    private static <T> RequiredArgumentBuilder<ClientSuggestionProvider, T> argument(String name, com.mojang.brigadier.arguments.ArgumentType<T> type) {
+    private static <T> RequiredArgumentBuilder<SuggestionContext, T> argument(String name, com.mojang.brigadier.arguments.ArgumentType<T> type) {
         return RequiredArgumentBuilder.argument(name, type);
     }
 

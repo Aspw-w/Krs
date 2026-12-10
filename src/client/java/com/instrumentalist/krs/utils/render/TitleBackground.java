@@ -8,8 +8,9 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 
 import javax.imageio.ImageIO;
@@ -22,6 +23,7 @@ public final class TitleBackground {
     private static int textureWidth;
     private static int textureHeight;
     private static boolean failed;
+    private static TextureResources texture;
 
     private TitleBackground() {
     }
@@ -42,11 +44,11 @@ public final class TitleBackground {
         int layerWidth = width * 2;
         int layerHeight = height * 2;
 
-        graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, 0, 0, 0f, 0f, layerWidth, layerHeight, textureWidth, textureHeight, textureWidth, textureHeight);
+        graphics.blit(GuiPipeline.TEXTURED, TEXTURE, 0, 0, 0f, 0f, layerWidth, layerHeight, textureWidth, textureHeight, textureWidth, textureHeight);
         graphics.pose().pushMatrix();
         try {
             graphics.pose().translate(offsetX, offsetY);
-            graphics.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, -width, -height, 0f, 0f, layerWidth, layerHeight, textureWidth, textureHeight, textureWidth, textureHeight);
+            graphics.blit(GuiPipeline.TEXTURED, TEXTURE, -width, -height, 0f, 0f, layerWidth, layerHeight, textureWidth, textureHeight, textureWidth, textureHeight);
         } finally {
             graphics.pose().popMatrix();
         }
@@ -66,18 +68,15 @@ public final class TitleBackground {
                 return false;
             }
 
-            NativeImage image = new NativeImage(source.getWidth(), source.getHeight(), false);
-            for (int y = 0; y < source.getHeight(); y++) {
-                for (int x = 0; x < source.getWidth(); x++)
-                    image.setPixel(x, y, source.getRGB(x, y) | 0xFF000000);
-            }
-
-            DynamicTexture texture = new DynamicTexture(() -> "krs title background", image) {
-                {
-                    sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+            try (NativeImage image = new NativeImage(source.getWidth(), source.getHeight(), false)) {
+                for (int y = 0; y < source.getHeight(); y++) {
+                    for (int x = 0; x < source.getWidth(); x++)
+                        image.setPixel(x, y, source.getRGB(x, y) | 0xFF000000);
                 }
-            };
-            Minecraft.getInstance().getTextureManager().register(TEXTURE, texture);
+
+                texture = TextureResources.from2dImage(() -> "krs title background", image, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            }
+            Minecraft.getInstance().getTextureManager().registerProvider(TEXTURE, new ExternalTextureProvider(texture));
             textureWidth = source.getWidth();
             textureHeight = source.getHeight();
             return true;

@@ -1025,7 +1025,7 @@ public class KillAura extends Module {
 
     private boolean faceSmartRotation(Entity target, float rotationSpeed, double maxRange, boolean ignoreBlocks) {
         float baseYaw = Mth.wrapDegrees(Client.rotationManager.getRotationYaw() - appliedAimLeadYaw);
-        float basePitch = Mth.clamp(Client.rotationManager.getRotationPitch() - appliedAimLeadPitch, -90.0f, 90.0f);
+        float basePitch = Math.clamp(Client.rotationManager.getRotationPitch() - appliedAimLeadPitch, -90.0f, 90.0f);
         clearAimLead();
         SmartRotationTarget rotationTarget = findSmartRotationTarget(target, maxRange, ignoreBlocks, baseYaw, basePitch);
         if (rotationTarget != null && targetPrediction.get())
@@ -1073,12 +1073,12 @@ public class KillAura extends Module {
                 - rotationYawTo(centerX, centerZ, eyesPos.x, eyesPos.z));
         float leadPitch = rotationPitchTo(leadX, centerY, leadZ, eyesPos.x, eyesPos.y, eyesPos.z)
                 - rotationPitchTo(centerX, centerY, centerZ, eyesPos.x, eyesPos.y, eyesPos.z);
-        leadYaw = Mth.clamp(leadYaw, -AIM_LEAD_MAX_DEGREES, AIM_LEAD_MAX_DEGREES);
-        leadPitch = Mth.clamp(leadPitch, -AIM_LEAD_MAX_DEGREES, AIM_LEAD_MAX_DEGREES);
+        leadYaw = Math.clamp(leadYaw, -AIM_LEAD_MAX_DEGREES, AIM_LEAD_MAX_DEGREES);
+        leadPitch = Math.clamp(leadPitch, -AIM_LEAD_MAX_DEGREES, AIM_LEAD_MAX_DEGREES);
 
         for (float scale : AIM_LEAD_SCALES) {
             float yaw = Mth.wrapDegrees(rotationTarget.yaw() + leadYaw * scale);
-            float pitch = Mth.clamp(rotationTarget.pitch() + leadPitch * scale, -90.0f, 90.0f);
+            float pitch = Math.clamp(rotationTarget.pitch() + leadPitch * scale, -90.0f, 90.0f);
             if (!Client.rotationManager.canHitEntityAtRotation(target, yaw, pitch, maxRange, ignoreBlocks))
                 continue;
 
@@ -1227,7 +1227,7 @@ public class KillAura extends Module {
         double diffZ = hitZ - eyeZ;
         double xzDist = Math.sqrt(diffX * diffX + diffZ * diffZ);
         float pitch = (float) (-(Mth.atan2(diffY, xzDist) * (180.0D / Math.PI)));
-        return Mth.clamp(pitch, -90.0f, 90.0f);
+        return Math.clamp(pitch, -90.0f, 90.0f);
     }
 
     private void renderParticles(Entity target) {

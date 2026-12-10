@@ -81,7 +81,7 @@ public abstract class PlayerEntityMixin implements IMinecraft {
         Player self = (Player) (Object) this;
         if (!(self instanceof LocalPlayer) || (int) this.krs$preciseAttackStrengthTicks != self.attackStrengthTicker) return;
 
-        cir.setReturnValue(Mth.clamp((this.krs$preciseAttackStrengthTicks + a * TimerUtil.realTickStep()) / self.getCurrentItemAttackStrengthDelay(), 0.0F, 1.0F));
+        cir.setReturnValue(Math.clamp((this.krs$preciseAttackStrengthTicks + a * TimerUtil.realTickStep()) / self.getCurrentItemAttackStrengthDelay(), 0.0F, 1.0F));
     }
 
     @Inject(method = "getItemSwapScale", at = @At("HEAD"), cancellable = true)
@@ -89,7 +89,7 @@ public abstract class PlayerEntityMixin implements IMinecraft {
         Player self = (Player) (Object) this;
         if (!(self instanceof LocalPlayer) || (int) this.krs$preciseItemSwapTicks != ((LivingEntityAccessor) self).krs$getItemSwapTicker()) return;
 
-        cir.setReturnValue(Mth.clamp((this.krs$preciseItemSwapTicks + a * TimerUtil.realTickStep()) / self.getCurrentItemAttackStrengthDelay(), 0.0F, 1.0F));
+        cir.setReturnValue(Math.clamp((this.krs$preciseItemSwapTicks + a * TimerUtil.realTickStep()) / self.getCurrentItemAttackStrengthDelay(), 0.0F, 1.0F));
     }
 
     @WrapOperation(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemCooldowns;tick()V"))

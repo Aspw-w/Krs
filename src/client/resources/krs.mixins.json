@@ -110,6 +110,7 @@
     "RenderTickCounterDynamicMixin",
     "ScreenMixin",
     "SDLEventHandlerMixin",
+    "SkinTextureDownloaderMixin",
     "SkyRendererMixin",
     "ShaderManagerMixin",
     "RenderSetupMixin",

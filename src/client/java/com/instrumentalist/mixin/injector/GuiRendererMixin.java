@@ -6,7 +6,7 @@ import com.mojang.renderpearl.api.commands.RenderPass;
 import com.instrumentalist.krs.utils.render.VanillaHudStyle;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import org.spongepowered.asm.mixin.Final;
@@ -21,41 +21,17 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(GuiRenderer.class)
 public abstract class GuiRendererMixin {
 
-    @Unique
-    private boolean krs$skipEmptyScissorDraw;
-
-    @Inject(method = "executeDraw", at = @At("HEAD"))
-    private void krs$resetEmptyScissor(CallbackInfo ci) {
-        krs$skipEmptyScissorDraw = false;
-    }
-
-    @Inject(method = "enableScissor", at = @At("HEAD"), cancellable = true)
-    private void krs$skipEmptyScissor(ScreenRectangle rectangle, RenderPass pass, CallbackInfo ci) {
+    @Inject(method = "tryEnableScissor", at = @At("HEAD"), cancellable = true)
+    private void krs$skipEmptyScissor(ScreenRectangle rectangle, RenderPass pass, CallbackInfoReturnable<Boolean> cir) {
         if (!krs$hasDrawableScissor(rectangle)) {
-            krs$skipEmptyScissorDraw = true;
             pass.disableScissor();
-            ci.cancel();
+            cir.setReturnValue(false);
         }
-    }
-
-    @WrapOperation(
-            method = "executeDraw",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lcom/mojang/renderpearl/api/commands/RenderPass;drawIndexed(IIIII)V"
-            )
-    )
-    private void krs$skipDrawOutsideScissor(RenderPass pass, int indexCount, int instanceCount, int firstIndex, int baseVertex, int baseInstance, Operation<Void> original) {
-        if (krs$skipEmptyScissorDraw) {
-            krs$skipEmptyScissorDraw = false;
-            return;
-        }
-
-        original.call(pass, indexCount, instanceCount, firstIndex, baseVertex, baseInstance);
     }
 
     @Unique

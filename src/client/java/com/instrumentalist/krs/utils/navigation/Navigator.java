@@ -473,7 +473,7 @@ public final class Navigator implements EventListener {
         double px = player.getX() - ax;
         double pz = player.getZ() - az;
         double lengthSqr = bx * bx + bz * bz;
-        double t = lengthSqr < 1.0E-6D ? 0.0D : Mth.clamp((px * bx + pz * bz) / lengthSqr, 0.0D, 1.0D);
+        double t = lengthSqr < 1.0E-6D ? 0.0D : Math.clamp((px * bx + pz * bz) / lengthSqr, 0.0D, 1.0D);
         double ox = px - bx * t;
         double oz = pz - bz * t;
         return ox * ox + oz * oz > 1.8D * 1.8D;
@@ -815,7 +815,7 @@ public final class Navigator implements EventListener {
 
     private void rotate(LocalPlayer player, float yaw, float pitch) {
         aimYaw = yaw;
-        aimPitch = Mth.clamp(pitch, -90.0F, 90.0F);
+        aimPitch = Math.clamp(pitch, -90.0F, 90.0F);
         hasAim = true;
     }
 
@@ -829,17 +829,17 @@ public final class Navigator implements EventListener {
         double limit = MAX_TURN_SPEED * seconds;
         float yawStep = mouseStep(Mth.wrapDegrees(aimYaw - player.getYRot()), ease, limit, unit);
         float pitchStep = mouseStep(aimPitch - player.getXRot(), ease, limit, unit);
-        float pitch = Mth.clamp(player.getXRot() + pitchStep, -90.0F, 90.0F);
+        float pitch = Math.clamp(player.getXRot() + pitchStep, -90.0F, 90.0F);
         pitchStep = pitch - player.getXRot();
 
         player.setYRot(player.getYRot() + yawStep);
         player.setXRot(pitch);
         player.yRotO += yawStep;
-        player.xRotO = Mth.clamp(player.xRotO + pitchStep, -90.0F, 90.0F);
+        player.xRotO = Math.clamp(player.xRotO + pitchStep, -90.0F, 90.0F);
     }
 
     private static float mouseStep(float diff, double ease, double limit, double unit) {
-        double wanted = Mth.clamp(diff * ease, -limit, limit);
+        double wanted = Math.clamp(diff * ease, -limit, limit);
         long counts = Math.round(wanted / unit);
         if (counts == 0L && Math.abs(diff) > unit * 0.5D)
             counts = diff > 0.0F ? 1L : -1L;

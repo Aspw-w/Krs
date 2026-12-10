@@ -42,13 +42,13 @@ public class PlayerTabOverlayMixin implements IMinecraft {
         return TextDebugger.tabListActive() ? TextDebugger.raw(spoofed) : spoofed;
     }
 
-    @WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Font;split(Lnet/minecraft/network/chat/FormattedText;I)Ljava/util/List;"))
+    @WrapOperation(method = "extractContents", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Font;split(Lnet/minecraft/network/chat/FormattedText;I)Ljava/util/List;"))
     private List<FormattedCharSequence> rawHeaderFooter(Font font, FormattedText text, int width, Operation<List<FormattedCharSequence>> original) {
         FormattedText spoofed = text instanceof Component component ? ServerAddressSpoof.tabList(component) : text;
         return original.call(font, TextDebugger.tabListActive() ? TextDebugger.rawText(spoofed) : spoofed, width);
     }
 
-    @WrapOperation(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/scores/ReadOnlyScoreInfo;formatValue(Lnet/minecraft/network/chat/numbers/NumberFormat;)Lnet/minecraft/network/chat/MutableComponent;"))
+    @WrapOperation(method = "extractContents", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/scores/ReadOnlyScoreInfo;formatValue(Lnet/minecraft/network/chat/numbers/NumberFormat;)Lnet/minecraft/network/chat/MutableComponent;"))
     private MutableComponent rawScore(ReadOnlyScoreInfo info, NumberFormat format, Operation<MutableComponent> original) {
         MutableComponent score = original.call(info, format);
         return TextDebugger.tabListActive() ? TextDebugger.raw(score) : score;
@@ -59,7 +59,7 @@ public class PlayerTabOverlayMixin implements IMinecraft {
         throw new AssertionError();
     }
 
-    @Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "extractContents", at = @At("HEAD"), cancellable = true)
     private void krs$styledTabList(GuiGraphicsExtractor graphics, int screenWidth, Scoreboard scoreboard, @Nullable Objective displayObjective, CallbackInfo ci) {
         if (!Interface.styleTabList() || mc.getConnection() == null)
             return;

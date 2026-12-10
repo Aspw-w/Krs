@@ -7,14 +7,16 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.oit.OitPipelineSet;
-import net.minecraft.client.renderer.oit.OitStage;
+import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import net.minecraft.client.renderer.BindGroupLayouts;
+import net.minecraft.client.renderer.SkyRenderer;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Vector3fc;
@@ -28,62 +30,51 @@ public final class LegacyAtmosphere {
     private static final int SKY_PLANE_QUADS = 13 * 13;
     private static final int HORIZON_BOX_QUADS = 5;
 
-    private static final RenderPipeline SKY = RenderPipelines.register(
-            RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
-                    .withLocation(Identifier.fromNamespaceAndPath("krs", "pipeline/legacy_sky"))
-                    .withVertexShader(Identifier.fromNamespaceAndPath("krs", "core/legacy_sky"))
-                    .withFragmentShader("core/sky")
-                    .withVertexBinding(0, DefaultVertexFormat.POSITION)
-                    .withPrimitiveTopology(PrimitiveTopology.QUADS)
-                    .withColorTargetState(ColorTargetState.DEFAULT)
-                    .withCull(false)
-                    .build());
+    private static final RenderPipeline SKY = RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
+            .withLocation(Identifier.fromNamespaceAndPath("krs", "pipeline/legacy_sky"))
+            .withVertexShader(Identifier.fromNamespaceAndPath("krs", "core/legacy_sky"))
+            .withFragmentShader("core/sky")
+            .withVertexBinding(0, DefaultVertexFormat.POSITION)
+            .withPrimitiveTopology(PrimitiveTopology.QUADS)
+            .withColorTargetState(ColorTargetState.DEFAULT)
+            .withCull(false)
+            .build();
 
-    private static final RenderPipeline CLOUDS = RenderPipelines.register(
-            RenderPipeline.builder(RenderPipelines.CLOUDS_SNIPPET)
-                    .withLocation(Identifier.fromNamespaceAndPath("krs", "pipeline/legacy_clouds"))
-                    .withFragmentShader(Identifier.fromNamespaceAndPath("krs", "core/legacy_clouds"))
-                    .build());
+    private static final RenderPipeline CLOUDS = clouds(true, "pipeline/legacy_clouds");
 
-    private static final RenderPipeline FLAT_CLOUDS = RenderPipelines.register(
-            RenderPipeline.builder(RenderPipelines.CLOUDS_SNIPPET)
-                    .withLocation(Identifier.fromNamespaceAndPath("krs", "pipeline/legacy_flat_clouds"))
-                    .withFragmentShader(Identifier.fromNamespaceAndPath("krs", "core/legacy_clouds"))
-                    .withCull(false)
-                    .build());
-
-    private static final OitPipelineSet OIT_CLOUDS = RenderPipelines.register(
-            OitPipelineSet.builder("krs_legacy_clouds", RenderPipeline.builder(RenderPipelines.OIT_CLOUDS_SNIPPET)
-                            .withFragmentShader(Identifier.fromNamespaceAndPath("krs", "core/legacy_clouds")))
-                    .withDepthBoundsModifier(depthBounds -> depthBounds.withDepthStencilState(DepthStencilState.DEFAULT))
-                    .build());
-
-    private static final OitPipelineSet OIT_FLAT_CLOUDS = RenderPipelines.register(
-            OitPipelineSet.builder("krs_legacy_flat_clouds", RenderPipeline.builder(RenderPipelines.OIT_CLOUDS_SNIPPET)
-                            .withFragmentShader(Identifier.fromNamespaceAndPath("krs", "core/legacy_clouds"))
-                            .withCull(false))
-                    .build());
+    private static final RenderPipeline FLAT_CLOUDS = clouds(false, "pipeline/legacy_flat_clouds");
 
     private static final Map<RenderPipeline, RenderPipeline> CLOUD_PIPELINES = new IdentityHashMap<>();
     private static final Map<RenderPipeline, Boolean> AVAILABILITY = new IdentityHashMap<>();
 
     static {
-        CLOUD_PIPELINES.put(RenderPipelines.CLOUDS, CLOUDS);
-        CLOUD_PIPELINES.put(RenderPipelines.FLAT_CLOUDS, FLAT_CLOUDS);
-
-        for (OitStage stage : new OitStage[]{OitStage.DEPTH_BOUNDS, OitStage.TRANSMITTANCE, OitStage.ACCUMULATE}) {
-            CLOUD_PIPELINES.put(RenderPipelines.OIT_CLOUDS.getPipeline(stage), OIT_CLOUDS.getPipeline(stage));
-            CLOUD_PIPELINES.put(RenderPipelines.OIT_FLAT_CLOUDS.getPipeline(stage), OIT_FLAT_CLOUDS.getPipeline(stage));
-        }
+        CLOUD_PIPELINES.put(RenderPipelines.clouds(new RenderPipelines.CloudParameters(true)), CLOUDS);
+        CLOUD_PIPELINES.put(RenderPipelines.clouds(new RenderPipelines.CloudParameters(false)), FLAT_CLOUDS);
 
         try {
             var copy = Class.forName("net.irisshaders.iris.pipeline.IrisPipelines")
                     .getMethod("copyPipeline", RenderPipeline.class, RenderPipeline.class);
-            copy.invoke(null, RenderPipelines.SKY, SKY);
-            copy.invoke(null, RenderPipelines.CLOUDS, CLOUDS);
-            copy.invoke(null, RenderPipelines.FLAT_CLOUDS, FLAT_CLOUDS);
+            copy.invoke(null, RenderPipelines.sky(new RenderPipelines.SkyParameters(SkyRenderer.SkyElement.SKY_DISC)), SKY);
+            copy.invoke(null, RenderPipelines.clouds(new RenderPipelines.CloudParameters(true)), CLOUDS);
+            copy.invoke(null, RenderPipelines.clouds(new RenderPipelines.CloudParameters(false)), FLAT_CLOUDS);
         } catch (ReflectiveOperationException | LinkageError ignored) {
         }
+    }
+
+    private static RenderPipeline clouds(boolean cull, String location) {
+        return RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
+                .withVertexShader("core/clouds")
+                .withFragmentShader(Identifier.fromNamespaceAndPath("krs", "core/legacy_clouds"))
+                .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+                .withPrimitiveTopology(PrimitiveTopology.QUADS)
+                .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+                .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+                .withBindGroupLayout(BindGroupLayouts.FOG)
+                .withBindGroupLayout(BindGroupLayouts.CLOUD_INFO)
+                .withDepthStencilState(DepthStencilState.DEFAULT)
+                .withCull(cull)
+                .withLocation(Identifier.fromNamespaceAndPath("krs", location))
+                .build();
     }
 
     private static GpuBuffer upperSkyPlane;
@@ -93,10 +84,10 @@ public final class LegacyAtmosphere {
     private LegacyAtmosphere() {
     }
 
-    private static boolean available(RenderPipeline pipeline) {
+    private static boolean available(RenderPipeline pipeline, RenderPassLayout.Subpass subpass) {
         return AVAILABILITY.computeIfAbsent(pipeline, key -> {
             try {
-                CompiledRenderPipeline compiled = RenderSystem.getCompiledPipelineNullable(key);
+                CompiledRenderPipeline compiled = RenderSystem.getCompiledPipelineNullable(key, subpass);
                 return compiled != null;
             } catch (RuntimeException exception) {
                 return false;
@@ -104,16 +95,16 @@ public final class LegacyAtmosphere {
         });
     }
 
-    public static RenderPipeline cloudPipeline(RenderPipeline original) {
+    public static RenderPipeline cloudPipeline(RenderPipeline original, RenderPassLayout.Subpass subpass) {
         RenderPipeline legacy = CLOUD_PIPELINES.get(original);
-        if (legacy == null || !available(legacy))
+        if (legacy == null || !available(legacy, subpass))
             return original;
 
         return legacy;
     }
 
     public static boolean renderUpperSky(RenderPass renderPass, Vector3fc skyColor) {
-        if (!available(SKY)) return false;
+        if (!available(SKY, renderPass.activeSubpass())) return false;
 
         if (upperSkyPlane == null)
             upperSkyPlane = buildSkyPlane("Legacy upper sky", 16.0F, false);
@@ -125,7 +116,7 @@ public final class LegacyAtmosphere {
     }
 
     public static boolean renderLowerSky(RenderPass renderPass, Vector3fc skyColor, double horizonDistance) {
-        if (!available(SKY)) return false;
+        if (!available(SKY, renderPass.activeSubpass())) return false;
 
         if (lowerSkyPlane == null)
             lowerSkyPlane = buildSkyPlane("Legacy lower sky", -16.0F, true);
@@ -155,7 +146,7 @@ public final class LegacyAtmosphere {
         int indexCount = quads * 6;
         GpuBuffer indexBuffer = indices.getBuffer(indexCount);
 
-        renderPass.setPipeline(RenderSystem.getCompiledPipeline(SKY));
+        renderPass.setPipeline(RenderSystem.getCompiledPipeline(SKY, renderPass.activeSubpass()));
         RenderSystem.bindDefaultUniforms(renderPass);
         renderPass.setUniform("DynamicTransforms", RenderSystem.getDynamicUniforms().writeTransform(modelView, color));
         renderPass.setVertexBuffer(0, vertices.slice());

@@ -63,8 +63,6 @@ public abstract class EditBoxMixin extends AbstractWidget {
     @Shadow
     private @Nullable IMEPreeditOverlay preeditOverlay;
 
-    @Shadow
-    public abstract boolean isVisible();
 
     @Shadow
     public abstract int getInnerWidth();
@@ -87,7 +85,7 @@ public abstract class EditBoxMixin extends AbstractWidget {
     }
 
     @Inject(method = "extractWidgetRenderState", at = @At("HEAD"), cancellable = true)
-    private void krs$styledChatInput(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a, CallbackInfo ci) {
+    private void krs$styledChatInput(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         if (!isVisible() || !VanillaHudStyle.isStyledChatInput(this))
             return;
         ci.cancel();
@@ -98,7 +96,7 @@ public abstract class EditBoxMixin extends AbstractWidget {
         int relCursorPos = cursorPos - displayPos;
         boolean cursorOnScreen = relCursorPos >= 0 && relCursorPos <= displayed.length();
         boolean showCursor = isFocused() && TextCursorUtils.isCursorVisible(Util.getMillis() - focusedTime) && cursorOnScreen;
-        int relHighlightPos = Mth.clamp(highlightPos - displayPos, 0, displayed.length());
+        int relHighlightPos = Math.clamp(highlightPos - displayPos, 0, displayed.length());
         boolean insert = cursorPos < value.length() || value.length() >= getMaxLength();
 
         float cursorX = VanillaHudStyle.chatInputText(graphics, displayed, displayPos, relCursorPos, relHighlightPos,

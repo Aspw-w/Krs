@@ -162,7 +162,7 @@ public class LegacyRenderer extends Module {
 
         float angle = celestialAngle(level, 1.0F);
         float f1 = 1.0F - (Mth.cos(angle * ((float) Math.PI * 2F)) * 2.0F + 0.5F);
-        f1 = Mth.clamp(f1, 0.0F, 1.0F);
+        f1 = Math.clamp(f1, 0.0F, 1.0F);
         f1 = 1.0F - f1;
         f1 = (float) ((double) f1 * (1.0D - (double) (level.getRainLevel(1.0F) * 5.0F) / 16.0D));
         f1 = (float) ((double) f1 * (1.0D - (double) (level.getThunderLevel(1.0F) * 5.0F) / 16.0D));
@@ -210,7 +210,7 @@ public class LegacyRenderer extends Module {
         int i = level.dimensionType().hasSkyLight() ? level.getBrightness(LightLayer.SKY, pos) : 0;
         i -= skylightSubtracted;
         int j = level.getBrightness(LightLayer.BLOCK, pos);
-        return Mth.clamp(Math.max(i, j), 0, 15);
+        return Math.clamp(Math.max(i, j), 0, 15);
     }
 
     private static void reloadTintsIfNeeded() {
@@ -439,12 +439,12 @@ public class LegacyRenderer extends Module {
         double d3 = Mth.sin(bodyYaw * 0.017453292F);
         double d4 = -Mth.cos(bodyYaw * 0.017453292F);
         float f1 = (float) d1 * 10.0F;
-        f1 = Mth.clamp(f1, -6.0F, 32.0F);
+        f1 = Math.clamp(f1, -6.0F, 32.0F);
         float f2 = (float) (d0 * d3 + d2 * d4) * 100.0F;
         float f3 = (float) (d0 * d4 - d2 * d3) * 100.0F;
 
         if (f2 < 0.0F) f2 = 0.0F;
-        f2 = Mth.clamp(f2, 0.0F, 180.0F);
+        f2 = Math.clamp(f2, 0.0F, 180.0F);
 
         float f4 = avatarState.getInterpolatedBob(partialTicks);
         f1 = f1 + Mth.sin(avatarState.getInterpolatedWalkDistance(partialTicks) * 6.0F) * 32.0F * f4;
@@ -476,7 +476,7 @@ public class LegacyRenderer extends Module {
             pendingCooldownReset = false;
         }
 
-        float f = Mth.clamp((ticksSinceLastSwing + TimerUtil.realTickStep()) / player.getCurrentItemAttackStrengthDelay(), 0.0F, 1.0F);
+        float f = Math.clamp((ticksSinceLastSwing + TimerUtil.realTickStep()) / player.getCurrentItemAttackStrengthDelay(), 0.0F, 1.0F);
 
         ticksSinceLastSwing += TimerUtil.realTickStep();
         ItemStack itemstack = player.getMainHandItem();
@@ -759,7 +759,7 @@ public class LegacyRenderer extends Module {
     private static float sunBrightness(ClientLevel level, float partialTicks) {
         float f = celestialAngle(level, partialTicks);
         float f1 = 1.0F - (Mth.cos(f * ((float) Math.PI * 2F)) * 2.0F + 0.2F);
-        f1 = Mth.clamp(f1, 0.0F, 1.0F);
+        f1 = Math.clamp(f1, 0.0F, 1.0F);
         f1 = 1.0F - f1;
         f1 = (float) ((double) f1 * (1.0D - (double) (level.getRainLevel(partialTicks) * 5.0F) / 16.0D));
         f1 = (float) ((double) f1 * (1.0D - (double) (level.getThunderLevel(partialTicks) * 5.0F) / 16.0D));
@@ -769,7 +769,7 @@ public class LegacyRenderer extends Module {
     private static float starBrightness(ClientLevel level, float partialTicks) {
         float f = celestialAngle(level, partialTicks);
         float f1 = 1.0F - (Mth.cos(f * ((float) Math.PI * 2F)) * 2.0F + 0.25F);
-        f1 = Mth.clamp(f1, 0.0F, 1.0F);
+        f1 = Math.clamp(f1, 0.0F, 1.0F);
         return f1 * f1 * 0.5F;
     }
 
@@ -796,7 +796,7 @@ public class LegacyRenderer extends Module {
 
     private static int skyColorByTemp(float temperature) {
         temperature = temperature / 3.0F;
-        temperature = Mth.clamp(temperature, -1.0F, 1.0F);
+        temperature = Math.clamp(temperature, -1.0F, 1.0F);
         return hsvToRGB(0.62222224F - temperature * 0.05F, 0.5F + temperature * 0.1F, 1.0F);
     }
 
@@ -843,16 +843,16 @@ public class LegacyRenderer extends Module {
             }
         }
 
-        int j = Mth.clamp((int) (f4 * 255.0F), 0, 255);
-        int k = Mth.clamp((int) (f5 * 255.0F), 0, 255);
-        int l = Mth.clamp((int) (f6 * 255.0F), 0, 255);
+        int j = Math.clamp((int) (f4 * 255.0F), 0, 255);
+        int k = Math.clamp((int) (f5 * 255.0F), 0, 255);
+        int l = Math.clamp((int) (f6 * 255.0F), 0, 255);
         return j << 16 | k << 8 | l;
     }
 
     private static Vector3f skyColor(ClientLevel level, Entity entity, float partialTicks) {
         float f = celestialAngle(level, partialTicks);
         float f1 = Mth.cos(f * ((float) Math.PI * 2F)) * 2.0F + 0.5F;
-        f1 = Mth.clamp(f1, 0.0F, 1.0F);
+        f1 = Math.clamp(f1, 0.0F, 1.0F);
 
         BlockPos pos = new BlockPos(Mth.floor(entity.getX()), Mth.floor(entity.getY()), Mth.floor(entity.getZ()));
         float f2 = biomeTemperature(level.getBiome(pos).value().getBaseTemperature(), pos);
@@ -900,7 +900,7 @@ public class LegacyRenderer extends Module {
             return new Vector3f((float) 0.20000000298023224D, (float) 0.029999999329447746D, (float) 0.029999999329447746D);
 
         float f = Mth.cos(celestialAngle * ((float) Math.PI * 2F)) * 2.0F + 0.5F;
-        f = Mth.clamp(f, 0.0F, 1.0F);
+        f = Math.clamp(f, 0.0F, 1.0F);
 
         if (level.dimension() == Level.END) {
             float f1 = 0.627451F * (f * 0.0F + 0.15F);
@@ -1004,7 +1004,7 @@ public class LegacyRenderer extends Module {
     }
 
     public static void applyFog(FogData data, Camera camera, ClientLevel level, int renderDistanceChunks, float partialTicks) {
-        FogType fogType = camera.getFluidInCamera();
+        FogType fogType = camera.getFogType();
         if (fogType == FogType.POWDER_SNOW) return;
 
         Entity entity = camera.entity();
@@ -1180,10 +1180,10 @@ public class LegacyRenderer extends Module {
         state.sunriseAndSunsetColor = colors != null ? new Vector4f(colors[0], colors[1], colors[2], colors[3]) : new Vector4f(0.0F);
 
         legacySkyColor = new Vector3f(state.skyColor);
-        legacyHorizonDistance = mc.player != null ? mc.player.getEyePosition(partialTicks).y - level.getLevelData().getHorizonHeight(level) : 0.0D;
+        legacyHorizonDistance = mc.player != null ? mc.player.getEyePosition(partialTicks).y - (level.getLevelData().isFlat ? level.getMinY() : 63.0D) : 0.0D;
         legacySkyPending = true;
-        vanillaDarkDisc = state.shouldRenderDarkDisc;
-        state.shouldRenderDarkDisc = true;
+        vanillaDarkDisc = state.hasSkyOccluder;
+        state.hasSkyOccluder = true;
     }
 
     public static boolean renderUpperSky(RenderPass renderPass) {
@@ -1212,7 +1212,7 @@ public class LegacyRenderer extends Module {
     public static int cloudColor(ClientLevel level, float partialTicks) {
         float f = celestialAngle(level, partialTicks);
         float f1 = Mth.cos(f * ((float) Math.PI * 2F)) * 2.0F + 0.5F;
-        f1 = Mth.clamp(f1, 0.0F, 1.0F);
+        f1 = Math.clamp(f1, 0.0F, 1.0F);
         float f2 = 1.0F;
         float f3 = 1.0F;
         float f4 = 1.0F;

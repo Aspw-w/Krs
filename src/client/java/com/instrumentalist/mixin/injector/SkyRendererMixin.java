@@ -3,13 +3,13 @@ package com.instrumentalist.mixin.injector;
 import com.instrumentalist.krs.hacks.features.render.LegacyRenderer;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SkyRenderer;
 import net.minecraft.client.renderer.state.level.SkyRenderState;
 import org.joml.Vector3fc;
+import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -25,7 +25,7 @@ public abstract class SkyRendererMixin {
     }
 
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
-    private void legacyRendererShortRenderDistanceHook(GpuBufferSlice skyFog, SkyRenderState state, CallbackInfo ci) {
+    private void legacyRendererShortRenderDistanceHook(SkyRenderState state, RenderPass renderPass, Vector4f fogColor, CallbackInfo ci) {
         if (LegacyRenderer.shouldSkipSky())
             ci.cancel();
     }
@@ -36,14 +36,14 @@ public abstract class SkyRendererMixin {
             original.call(instance, renderPass, skyColor);
     }
 
-    @WrapOperation(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/SkyRenderer;renderDarkDisc(Lcom/mojang/renderpearl/api/commands/RenderPass;)V"))
-    private void legacyRendererLowerSkyHook(SkyRenderer instance, RenderPass renderPass, Operation<Void> original) {
+    @WrapOperation(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/SkyRenderer;renderSkyOccluder(Lcom/mojang/renderpearl/api/commands/RenderPass;Lorg/joml/Vector4f;)V"))
+    private void legacyRendererLowerSkyHook(SkyRenderer instance, RenderPass renderPass, Vector4f color, Operation<Void> original) {
         if (!LegacyRenderer.isSkyActive()) {
-            original.call(instance, renderPass);
+            original.call(instance, renderPass, color);
             return;
         }
 
         if (!LegacyRenderer.renderLowerSky(renderPass) && LegacyRenderer.vanillaDarkDisc())
-            original.call(instance, renderPass);
+            original.call(instance, renderPass, color);
     }
 }

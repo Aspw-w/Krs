@@ -140,7 +140,7 @@ public class TextDebugger extends Module {
     private static String legacy(Component component) {
         StringBuilder builder = new StringBuilder();
         Style[] previous = {Style.EMPTY};
-        component.visit((style, content) -> {
+        component.visitUnbounded((style, content) -> {
             if (content.isEmpty())
                 return Optional.empty();
             if (!formatEquals(style, previous[0])) {

@@ -21,7 +21,7 @@ public final class NanoVGTextFormatter {
         StringBuilder formattedText = new StringBuilder(32);
         int[] remainingCharacters = {Math.max(0, skippedCharacters)};
         int[] currentColor = {-1};
-        component.visit((style, text) -> {
+        component.visitUnbounded((style, text) -> {
             if (text.isEmpty())
                 return Optional.empty();
 

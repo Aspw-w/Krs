@@ -176,7 +176,7 @@ public class Camera extends Module {
 
     public static void turn(double deltaYaw, double deltaPitch) {
         lookYaw += (float) deltaYaw * 0.15F;
-        lookPitch = Mth.clamp(lookPitch + (float) deltaPitch * 0.15F, -90.0F, 90.0F);
+        lookPitch = Math.clamp(lookPitch + (float) deltaPitch * 0.15F, -90.0F, 90.0F);
     }
 
     public static float getLookYaw() {

@@ -29,13 +29,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class LegacyFirstPersonRendererMixin {
 
     @Shadow
-    protected abstract void renderPlayerArm(PoseStack poseStack, SubmitNodeCollector submitNodeCollector, int lightCoords, float inverseArmHeight, float attackValue, HumanoidArm arm, PlayerRenderState playerState);
+    protected abstract void submitPlayerArm(PoseStack poseStack, SubmitNodeCollector submitNodeCollector, int lightCoords, float inverseArmHeight, float attackValue, InteractionHand hand, HumanoidArm arm, PlayerRenderState playerState);
 
     @Shadow
-    protected abstract void renderOneHandedMap(PoseStack poseStack, SubmitNodeCollector submitNodeCollector, int lightCoords, float inverseArmHeight, HumanoidArm arm, float attackValue, ItemStack map, PlayerRenderState playerState, FirstPersonHandsAndItemsRenderState state);
+    protected abstract void submitOneHandedMap(PoseStack poseStack, SubmitNodeCollector submitNodeCollector, int lightCoords, float inverseArmHeight, InteractionHand hand, HumanoidArm arm, float attackValue, PlayerRenderState playerState, FirstPersonHandsAndItemsRenderState state);
 
     @Shadow
-    protected abstract void renderTwoHandedMap(PoseStack poseStack, SubmitNodeCollector submitNodeCollector, int lightCoords, float xRot, float inverseArmHeight, float attackValue, PlayerRenderState playerState, FirstPersonHandsAndItemsRenderState state);
+    protected abstract void submitTwoHandedMap(PoseStack poseStack, SubmitNodeCollector submitNodeCollector, int lightCoords, float xRot, float inverseArmHeight, float attackValue, PlayerRenderState playerState, FirstPersonHandsAndItemsRenderState state);
 
     @Inject(method = "submitHandsWithItems", at = @At("HEAD"), cancellable = true)
     private void legacyRendererFirstPersonHook(float partialTicks, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, PlayerRenderState playerState, FirstPersonHandsAndItemsRenderState state, CallbackInfo ci) {
@@ -87,12 +87,12 @@ public abstract class LegacyFirstPersonRendererMixin {
 
         if (stack.isEmpty()) {
             if (flag && !avatar.isInvisible)
-                this.renderPlayerArm(poseStack, submitNodeCollector, light, equippedProgress, swingProgress, side, playerState);
+                this.submitPlayerArm(poseStack, submitNodeCollector, light, equippedProgress, swingProgress, hand, side, playerState);
         } else if (stack.has(DataComponents.MAP_ID)) {
             if (flag && state.offHandItem.isEmpty())
-                this.renderTwoHandedMap(poseStack, submitNodeCollector, light, pitch, equippedProgress, swingProgress, playerState, state);
+                this.submitTwoHandedMap(poseStack, submitNodeCollector, light, pitch, equippedProgress, swingProgress, playerState, state);
             else
-                this.renderOneHandedMap(poseStack, submitNodeCollector, light, equippedProgress, side, swingProgress, stack, playerState, state);
+                this.submitOneHandedMap(poseStack, submitNodeCollector, light, equippedProgress, hand, side, swingProgress, playerState, state);
         } else {
             boolean flag1 = side == HumanoidArm.RIGHT;
             int useDuration = flag ? state.mainHandUseDuration : state.offHandUseDuration;
