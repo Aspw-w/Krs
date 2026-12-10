@@ -106,12 +106,10 @@ public abstract class GameRendererMixin implements DebugOverlayRenderer, IMinecr
         RenderUtil.INSTANCE.beginWorldProjectionFrame();
         krs$currentCameraTickDelta = this.gameRenderState.levelRenderState.cameraRenderState.cameraEntityPartialTicks;
         krs$levelBobStack = null;
-        ESP.beginCapture();
     }
 
     @Inject(method = "renderLevel()V", at = @At("RETURN"))
     private void krs$endShaderEspCapture(CallbackInfo ci) {
-        ESP.endCapture();
         krs$levelBobStack = null;
     }
 
@@ -125,7 +123,6 @@ public abstract class GameRendererMixin implements DebugOverlayRenderer, IMinecr
     private GpuBufferSlice krs$captureShaderEspProjection(ProjectionMatrixBuffer projectionMatrixBuffer, Matrix4f projectionMatrix, Operation<GpuBufferSlice> original, @Local PoseStack bobStack) {
         krs$levelBobStack = bobStack;
         Matrix4fc viewRotationMatrix = this.gameRenderState.levelRenderState.cameraRenderState.viewRotationMatrix;
-        ESP.updateProjection(projectionMatrix, viewRotationMatrix);
         RenderUtil.INSTANCE.updateRenderedWorldProjection(projectionMatrix, viewRotationMatrix);
         return original.call(projectionMatrixBuffer, projectionMatrix);
     }
@@ -254,14 +251,6 @@ public abstract class GameRendererMixin implements DebugOverlayRenderer, IMinecr
             }
             ci.cancel();
         }
-    }
-
-    // The portal effect is now interpolated during extraction, see LevelExtractorMixin#antiBlindHook.
-
-    // Since 26.3 the "hand" section moved from renderLevel into render3dHud.
-    @Inject(method = "render3dHud", at = @At(value = "INVOKE_STRING", target = "Lnet/minecraft/util/profiling/ProfilerFiller;popPush(Ljava/lang/String;)V", args = {"ldc=hand"}))
-    private void krs$renderShaderEspBeforeDepthClear(CameraRenderState cameraState, PlayerRenderState playerState, OptionsRenderState optionsState, boolean consistentDepthRequired, CallbackInfo ci) {
-        ESP.renderCapturedShadow();
     }
 
     @Inject(method = "render3dHud", at = @At(value = "INVOKE_STRING", target = "Lnet/minecraft/util/profiling/ProfilerFiller;popPush(Ljava/lang/String;)V", args = {"ldc=hand"}))

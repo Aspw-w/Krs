@@ -2,7 +2,6 @@ package com.instrumentalist.mixin.injector;
 
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.instrumentalist.krs.hacks.features.render.OldHitting;
-import com.instrumentalist.krs.hacks.features.render.ESP;
 import com.instrumentalist.krs.utils.math.ToolUtil;
 import com.instrumentalist.krs.utils.render.GuiEntityRenderGuard;
 import com.instrumentalist.krs.utils.render.custommodel.CustomModelRenderer;
@@ -41,22 +40,6 @@ public abstract class ItemInHandLayerMixin {
     private void krs$skipForCustomModel(PoseStack poseStack, SubmitNodeCollector submitter, int light, ArmedEntityRenderState state, float limbSwing, float limbSwingAmount, CallbackInfo ci) {
         if (CustomModelRenderer.isActive(state))
             ci.cancel();
-    }
-
-    @Inject(
-            method = "submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/client/renderer/entity/state/ArmedEntityRenderState;FF)V",
-            at = @At("HEAD")
-    )
-    private void krs$beginShaderEspItemCapture(PoseStack poseStack, SubmitNodeCollector submitter, int light, ArmedEntityRenderState state, float limbSwing, float limbSwingAmount, CallbackInfo ci) {
-        ESP.beginItemCapture(state);
-    }
-
-    @Inject(
-            method = "submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/client/renderer/entity/state/ArmedEntityRenderState;FF)V",
-            at = @At("RETURN")
-    )
-    private void krs$endShaderEspItemCapture(PoseStack poseStack, SubmitNodeCollector submitter, int light, ArmedEntityRenderState state, float limbSwing, float limbSwingAmount, CallbackInfo ci) {
-        ESP.endItemCapture();
     }
 
     @Inject(method = "submitArmWithItem", at = @At("HEAD"))

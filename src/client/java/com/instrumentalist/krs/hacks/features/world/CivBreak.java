@@ -47,7 +47,7 @@ public class CivBreak extends Module {
     private static final BooleanValue rotations = new BooleanValue("Rotations", true);
 
     @Setting
-    private static final BooleanValue showBlockHighlight = new BooleanValue("Block Highlight", false);
+    private static final BooleanValue showBlockHighlight = new BooleanValue("Block Highlight", true);
 
     private static boolean wasBreaking = false;
 

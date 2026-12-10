@@ -2,7 +2,6 @@ package com.instrumentalist.krs.utils.render.custommodel;
 
 import com.instrumentalist.krs.hacks.ModuleManager;
 import com.instrumentalist.krs.hacks.features.render.CustomModel;
-import com.instrumentalist.krs.hacks.features.render.ESP;
 import com.instrumentalist.krs.utils.ChatUtil;
 import com.instrumentalist.krs.utils.render.TexturePixels;
 import com.instrumentalist.mixin.oringo.IEntityRenderState;
@@ -334,7 +333,6 @@ public final class CustomModelRenderer {
             }
             Skinned skinned = new Skinned(buffers.positions[p], normals, prim.uvs, triangles, prim.color);
             (translucent || prim.translucent ? blended : opaque).computeIfAbsent(texture, k -> new ArrayList<>()).add(skinned);
-            ESP.captureCustomModel(state, poseStack.last(), texture, skinned.positions, skinned.uvs, skinned.indices);
         }
 
         buffers.pending = opaque.size() + blended.size();
@@ -343,10 +341,8 @@ public final class CustomModelRenderer {
         poseStack.popPose();
 
         if (SHOW_ITEMS) {
-            ESP.beginItemCapture(state);
             submitHeldItem(state, rig, bones, scale, HumanoidArm.LEFT, poseStack, collector, light);
             submitHeldItem(state, rig, bones, scale, HumanoidArm.RIGHT, poseStack, collector, light);
-            ESP.endItemCapture();
         }
         poseStack.popPose();
         return true;
