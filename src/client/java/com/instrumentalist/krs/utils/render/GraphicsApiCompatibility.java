@@ -64,7 +64,7 @@ public final class GraphicsApiCompatibility {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final float MAX_SCALED_LAYER_PIXEL_RATIO = 2.0f;
     private static final long CONTINUOUS_LAYER_TIMEOUT_NANOS = 100_000_000L;
-    private static final int TRANSFER_SLOT_COUNT = 3;
+    private static final int TRANSFER_SLOT_COUNT = 4;
     private static final int TRANSFER_FREE = 0;
     private static final int TRANSFER_COPYING = 1;
     private static final int TRANSFER_READY = 2;
@@ -432,26 +432,23 @@ public final class GraphicsApiCompatibility {
         OpenGlFramebuffer glFramebuffer = layer.scaled ? SCALED_FRAMEBUFFER : NATIVE_FRAMEBUFFER;
         boolean trackRegions = layer.regionTracked;
         boolean rendered = false;
-        if (synchronous || layer.synchronous) {
+        if (synchronous || layer.synchronous || resumed || sizeChanged) {
             renderSynchronousFrame(glFramebuffer, cache, width, height, renderer, trackRegions);
             rendered = true;
         } else {
-            uploadNewestReadyTransfer(cache);
-
             long updateIntervalNanos = getUpdateIntervalNanos(layer, now);
             boolean update = updateIntervalNanos == 0L
                     || cache.nextRenderNanos == 0L
                     || now >= cache.nextRenderNanos;
 
-            if (update) {
-                boolean[] issued = new boolean[1];
-                runWithOpenGlContext(() -> issued[0] = advanceReadbackPipeline(
-                        glFramebuffer, cache, width, height, renderer, trackRegions
-                ));
-                rendered = issued[0];
-                if (rendered)
-                    scheduleNextRender(cache, now, updateIntervalNanos);
-            }
+            boolean[] issued = new boolean[1];
+            runWithOpenGlContext(() -> issued[0] = advanceReadbackPipeline(
+                    glFramebuffer, cache, width, height, renderer, trackRegions, update
+            ));
+            uploadNewestReadyTransfer(cache);
+            rendered = issued[0];
+            if (rendered)
+                scheduleNextRender(cache, now, updateIntervalNanos);
         }
 
         if (!rendered && skipped != null)
@@ -652,7 +649,7 @@ public final class GraphicsApiCompatibility {
         if (maximumFramesPerSecond == 0)
             return 0L;
         if (maximumFramesPerSecond < 0)
-            maximumFramesPerSecond = getDisplayRefreshRate(now);
+            maximumFramesPerSecond = getDisplayRefreshRate(now) * 2;
         return 1_000_000_000L / Math.max(1, maximumFramesPerSecond);
     }
 
@@ -793,9 +790,12 @@ public final class GraphicsApiCompatibility {
     }
 
     private static boolean advanceReadbackPipeline(OpenGlFramebuffer target, LayerCache cache,
-                                                   int width, int height, Runnable renderer, boolean trackRegions) {
+                                                   int width, int height, Runnable renderer, boolean trackRegions,
+                                                   boolean update) {
         reclaimFinishedReadbackCopies(cache);
         dispatchLatestCompletedReadback(cache);
+        if (!update)
+            return false;
 
         ReadbackSlot slot = findFreeReadbackSlot(cache);
         if (slot == null)
@@ -1152,50 +1152,34 @@ public final class GraphicsApiCompatibility {
             return;
         }
 
+        long sequence = newest.sequence;
+        long generation = newest.generation;
         int previousBuffer = GL11.glGetInteger(GL21.GL_PIXEL_PACK_BUFFER_BINDING);
         GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, newest.buffer);
-        ByteBuffer mapped = GL30.glMapBufferRange(
-                GL21.GL_PIXEL_PACK_BUFFER, 0L, cache.byteCount, GL30.GL_MAP_READ_BIT
-        );
-        GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, previousBuffer);
-        releaseReadbackFence(newest);
-        if (mapped == null) {
-            logTransferFailure(new IllegalStateException("Could not map a completed OpenGL compatibility readback"));
-            return;
-        }
-
-        ReadbackSlot readback = newest;
-        readback.mappedBuffer = mapped;
-        readback.copyComplete = false;
-        transfer.sequence = readback.sequence;
-        transfer.generation = readback.generation;
-        transfer.state = TRANSFER_COPYING;
-
-        ExecutorService executor = transferExecutor;
         try {
-            readback.copyTask = executor.submit(() -> copyReadbackOnWorker(readback, transfer));
-        } catch (RejectedExecutionException exception) {
-            transfer.state = TRANSFER_FREE;
-            readback.copyComplete = true;
-            logTransferFailure(exception);
-        }
-    }
-
-    private static void copyReadbackOnWorker(ReadbackSlot readback, TransferSlot transfer) {
-        try {
-            copyRegions(
-                    MemoryUtil.memAddress(readback.mappedBuffer),
-                    MemoryUtil.memAddress(transfer.mapping.data()),
-                    transfer.regions,
-                    transfer.layerWidth,
-                    false
+            ByteBuffer mapped = GL30.glMapBufferRange(
+                    GL21.GL_PIXEL_PACK_BUFFER, 0L, cache.byteCount, GL30.GL_MAP_READ_BIT
             );
-            transfer.state = TRANSFER_READY;
+            if (mapped == null) {
+                logTransferFailure(new IllegalStateException("Could not map a completed OpenGL compatibility readback"));
+                return;
+            }
+            try {
+                copyRegions(MemoryUtil.memAddress(mapped), MemoryUtil.memAddress(transfer.mapping.data()),
+                        transfer.regions, transfer.layerWidth, true);
+                transfer.sequence = sequence;
+                transfer.generation = generation;
+                transfer.state = TRANSFER_READY;
+            } finally {
+                if (!GL15.glUnmapBuffer(GL21.GL_PIXEL_PACK_BUFFER))
+                    logTransferFailure(new IllegalStateException("OpenGL compatibility readback data became corrupt"));
+            }
         } catch (Throwable failure) {
             transfer.state = TRANSFER_FREE;
             logTransferFailure(failure);
         } finally {
-            readback.copyComplete = true;
+            GL15.glBindBuffer(GL21.GL_PIXEL_PACK_BUFFER, previousBuffer);
+            releaseSignaledReadback(newest);
         }
     }
 
