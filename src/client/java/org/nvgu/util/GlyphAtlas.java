@@ -1,5 +1,11 @@
 package org.nvgu.util;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.device.GpuDevice;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
@@ -27,6 +33,8 @@ public final class GlyphAtlas {
     private final Map<STBTTFontinfo, Integer> fontIds = new IdentityHashMap<>();
     private final ArrayList<PendingUpload> pendingUploads = new ArrayList<>();
     private int texture;
+    private GpuTexture vulkanTexture;
+    private GpuTextureView vulkanView;
     private boolean textureCleared;
     private int cursorX = PADDING;
     private int cursorY = PADDING;
@@ -109,10 +117,48 @@ public final class GlyphAtlas {
         return texture;
     }
 
+    public GpuTextureView prepareVulkanTexture() {
+        GpuDevice device = RenderSystem.getDevice();
+        if (vulkanTexture == null || vulkanTexture.isClosed()) {
+            vulkanTexture = device.createTexture("Krs glyph atlas", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
+                    GpuFormat.R8_UNORM, SIZE, SIZE, 1, 1);
+            vulkanView = device.createTextureView(vulkanTexture);
+            textureCleared = false;
+        }
+        if (textureCleared && pendingUploads.isEmpty())
+            return vulkanView;
+
+        CommandEncoder encoder = device.createCommandEncoder();
+        try {
+            if (!textureCleared) {
+                ByteBuffer zero = MemoryUtil.memCalloc(SIZE * SIZE);
+                try {
+                    encoder.writeToTexture(vulkanTexture, zero, 0, 0, 0, 0, SIZE, SIZE);
+                } finally {
+                    MemoryUtil.memFree(zero);
+                }
+                textureCleared = true;
+            }
+            for (PendingUpload upload : pendingUploads)
+                encoder.writeToTexture(vulkanTexture, upload.pixels, 0, 0, upload.x, upload.y, upload.width, upload.height);
+        } finally {
+            freePendingUploads();
+        }
+        return vulkanView;
+    }
+
     public void destroy() {
         freePendingUploads();
         glyphs.clear();
         fontIds.clear();
+        if (vulkanView != null) {
+            vulkanView.close();
+            vulkanView = null;
+        }
+        if (vulkanTexture != null) {
+            vulkanTexture.close();
+            vulkanTexture = null;
+        }
         if (texture != 0) {
             GL11.glDeleteTextures(texture);
             texture = 0;

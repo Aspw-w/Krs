@@ -1,5 +1,7 @@
 package com.instrumentalist.krs.utils.render;
 
+import com.instrumentalist.krs.utils.render.vulkan.VulkanCachedLayer;
+import com.instrumentalist.krs.utils.render.vulkan.VulkanNanoVG;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
@@ -402,6 +404,13 @@ public final class GraphicsApiCompatibility {
             renderer.run();
             return;
         }
+        if (layer != Layer.ESP && layer != Layer.IMGUI && VulkanNanoVG.isActive()) {
+            if (synchronous || !isVulkanCachedLayer(layer))
+                renderer.run();
+            else
+                VulkanCachedLayer.render(layer, renderer, skipped);
+            return;
+        }
 
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft == null || minecraft.gameRenderer == null)
@@ -459,6 +468,13 @@ public final class GraphicsApiCompatibility {
             captureBackdropIfRequested(target, cache, width, height);
 
         compositeCachedLayer(target, cache, width, height);
+    }
+
+    private static boolean isVulkanCachedLayer(Layer layer) {
+        return switch (layer) {
+            case NANO_VG, NANO_VG_HUD, NANO_VG_SCREEN, NANO_VG_OVERLAY, NANO_VG_TOAST, NANO_VG_HUD_TEXT -> true;
+            default -> false;
+        };
     }
 
     private static void renderSynchronousFrame(OpenGlFramebuffer glFramebuffer, LayerCache cache,

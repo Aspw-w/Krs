@@ -1,5 +1,6 @@
 package com.instrumentalist.krs.utils.render;
 
+import com.instrumentalist.krs.utils.render.vulkan.VulkanUiEffects;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
@@ -1240,13 +1241,21 @@ public final class Shader2DRenderer {
         singleConnectedGlassRequest.add(reusableConnectedGlassRequest);
     }
 
+    private static boolean useVulkan() {
+        return VulkanUiEffects.isActive() && !GraphicsApiCompatibility.isLayerActive();
+    }
+
     public void beginFrame() {
+        if (VulkanUiEffects.isActive())
+            VulkanUiEffects.beginFrame();
         sourceCaptured = false;
         blurCacheValid = false;
         glassOccluderCleared = false;
     }
 
     public void invalidateBackdrop() {
+        if (VulkanUiEffects.isActive())
+            VulkanUiEffects.invalidateBackdrop();
         sourceCaptured = false;
         blurCacheValid = false;
         glassOccluderCleared = false;
@@ -1292,6 +1301,10 @@ public final class Shader2DRenderer {
     public void drawDirectionalIndicators(float frameWidth, float frameHeight, List<IndicatorRequest> requests) {
         if (frameWidth <= 0f || frameHeight <= 0f || requests == null || requests.isEmpty())
             return;
+        if (useVulkan()) {
+            VulkanUiEffects.drawIndicators(frameWidth, frameHeight, requests);
+            return;
+        }
 
         ensureInitialized();
 
@@ -1493,6 +1506,10 @@ public final class Shader2DRenderer {
         boolean hasConnectedGlassRequests = connectedGlassRequests != null && !connectedGlassRequests.isEmpty();
         if (!hasBlurRequests && !hasShadowRequests && !hasGlassRequests && !hasConnectedGlassRequests)
             return;
+        if (useVulkan()) {
+            VulkanUiEffects.drawEffects(frameWidth, frameHeight, blurRequests, shadowRequests, glassRequests, connectedGlassRequests);
+            return;
+        }
 
         ensureInitialized();
 
@@ -2415,6 +2432,8 @@ public final class Shader2DRenderer {
     }
 
     public boolean ensureGlyphRenderer() {
+        if (useVulkan())
+            return true;
         if (glyphRendererFailed)
             return false;
         if (glyphProgram != 0)
@@ -2454,6 +2473,10 @@ public final class Shader2DRenderer {
                                float minX, float minY, float maxX, float maxY) {
         if (frameWidth <= 0f || frameHeight <= 0f || instanceCount <= 0 || atlas == null || !ensureGlyphRenderer())
             return;
+        if (useVulkan()) {
+            VulkanUiEffects.drawGlyphQuads(frameWidth, frameHeight, pixelRatio, atlas, instances, instanceCount);
+            return;
+        }
 
         GLState state = GLState.capture();
         try {
@@ -2496,6 +2519,8 @@ public final class Shader2DRenderer {
     }
 
     public void destroy() {
+        if (VulkanUiEffects.isActive())
+            VulkanUiEffects.destroy();
         destroyGlyphRenderer();
         glyphRendererFailed = false;
         if (blurProgram != 0) {

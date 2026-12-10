@@ -463,10 +463,6 @@ public class CustomTitleScreen extends Screen implements IMinecraft {
             renderMenuToggle(vg, developerToggle, ConfigManager.isDeveloperFeaturesEnabled(), centerX);
             renderMenuToggle(vg, toggleSoundsToggle, ConfigManager.isToggleSoundsEnabled(), centerX);
 
-            if (GraphicsApiCompatibility.usesCompatibilityRenderer()) {
-                NVGFonts.INTER.drawText("Vulkan support is not yet complete, so performance will be significantly lower than when using OpenGL. Please use OpenGL unless there is a specific reason not to.", centerX, toggleSoundsToggle.y + DEVELOPER_TOGGLE_HEIGHT + 10f, 21f, NanoVGTheme.ACCENT, Alignment.CENTER_TOP, true);
-            }
-
             for (int i = 0; i < visibleMenuButtons.size(); i++)
                 updateUiButtonState(visibleMenuButtons.get(i), centerX, centerY + (45f * i), mouseX, mouseY);
 

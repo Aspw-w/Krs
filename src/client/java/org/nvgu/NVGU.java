@@ -1,7 +1,9 @@
 package org.nvgu;
 
 import com.instrumentalist.krs.utils.nanovg.NVGFonts;
+import com.instrumentalist.krs.utils.render.GraphicsApiCompatibility;
 import com.instrumentalist.krs.utils.render.Shader2DRenderer;
+import com.instrumentalist.krs.utils.render.vulkan.VulkanNanoVG;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.nanovg.NVGColor;
 import org.lwjgl.nanovg.NVGGlyphPosition;
@@ -127,7 +129,7 @@ public class NVGU {
         if (handle != -1)
             return this;
 
-        this.handle = nvgCreate(NVG_ANTIALIAS | NVG_STENCIL_STROKES);
+        this.handle = GraphicsApiCompatibility.usesCompatibilityRenderer() ? VulkanNanoVG.create() : nvgCreate(NVG_ANTIALIAS | NVG_STENCIL_STROKES);
         if (handle == 0) {
             handle = -1;
             throw new IllegalStateException("Failed to create NanoVG context");
@@ -213,12 +215,14 @@ public class NVGU {
 
         if (!textures.containsKey(identifier)) {
             ByteBuffer imageData = getBytes(texture, 512);
-            int unpackAlignment = GL11.glGetInteger(GL11.GL_UNPACK_ALIGNMENT);
+            boolean openGl = !VulkanNanoVG.isActive();
+            int unpackAlignment = openGl ? GL11.glGetInteger(GL11.GL_UNPACK_ALIGNMENT) : 0;
             int imageHandle;
             try {
                 imageHandle = nvgCreateImageMem(handle, flags, imageData);
             } finally {
-                GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, unpackAlignment);
+                if (openGl)
+                    GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, unpackAlignment);
             }
             if (imageHandle <= 0)
                 throw new IllegalStateException("Failed to create NanoVG texture: " + identifier);
@@ -248,7 +252,8 @@ public class NVGU {
         Integer imageHandle = textures.get(identifier);
         Dimension size = textureSizes.get(identifier);
 
-        int unpackAlignment = GL11.glGetInteger(GL11.GL_UNPACK_ALIGNMENT);
+        boolean openGl = !VulkanNanoVG.isActive();
+        int unpackAlignment = openGl ? GL11.glGetInteger(GL11.GL_UNPACK_ALIGNMENT) : 0;
         try {
             if (imageHandle == null || size == null || size.width != width || size.height != height) {
                 int newImageHandle = nvgCreateImageRGBA(handle, width, height, flags, rgba);
@@ -264,7 +269,8 @@ public class NVGU {
                 nvgUpdateImage(handle, imageHandle, rgba);
             }
         } finally {
-            GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, unpackAlignment);
+            if (openGl)
+                GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, unpackAlignment);
         }
 
         return this;
@@ -291,7 +297,12 @@ public class NVGU {
             }
             failure = runCleanup(failure, glyphAtlas::destroy);
             failure = runCleanup(failure, Shader2DRenderer.INSTANCE::destroy);
-            failure = runCleanup(failure, () -> nvgDelete(context));
+            failure = runCleanup(failure, () -> {
+                if (VulkanNanoVG.isActive())
+                    VulkanNanoVG.delete(context);
+                else
+                    nvgDelete(context);
+            });
         }
 
         for (STBTTFontinfo fontInfo : displayFonts.values())

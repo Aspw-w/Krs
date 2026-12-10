@@ -2,6 +2,7 @@ package com.instrumentalist.krs.utils.nanovg;
 
 import com.instrumentalist.krs.utils.IMinecraft;
 import com.instrumentalist.krs.utils.render.GraphicsApiCompatibility;
+import com.instrumentalist.krs.utils.render.vulkan.VulkanNanoVG;
 import com.instrumentalist.krs.utils.render.Shader2DRenderer;
 import com.mojang.logging.LogUtils;
 import org.lwjgl.BufferUtils;
@@ -437,7 +438,8 @@ public class NanoVGManager implements IMinecraft {
             return;
 
         if (GraphicsApiCompatibility.usesCompatibilityRenderer()
-                && !GraphicsApiCompatibility.isLayerActive()) {
+                && !GraphicsApiCompatibility.isLayerActive()
+                && !VulkanNanoVG.isActive()) {
             GraphicsApiCompatibility.renderOffscreenLayer(() -> renderNow(vg));
             return;
         }
@@ -517,6 +519,10 @@ public class NanoVGManager implements IMinecraft {
         NVGU instance = NVGU.INSTANCE;
         if (instance == null || !instance.isCreated())
             return;
+        if (VulkanNanoVG.isActive()) {
+            renderVulkan(instance, vg);
+            return;
+        }
 
         int activeTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         GL13.glActiveTexture(GL13.GL_TEXTURE0);
@@ -624,6 +630,39 @@ public class NanoVGManager implements IMinecraft {
                 GL33.glBindSampler(0, sampler);
                 GL11.glBindTexture(GL11.GL_TEXTURE_2D, textureBinding);
                 GL13.glActiveTexture(activeTexture);
+            }
+        }
+    }
+
+    private void renderVulkan(NVGU instance, Consumer<NVGU> vg) {
+        boolean frameStarted = false;
+        Shader2DRenderer.NanoVgFrameState previousFrameState = Shader2DRenderer.enterNanoVgFrameState();
+        try {
+            int width = mc.getWindow().getScreenWidth();
+            int height = mc.getWindow().getScreenHeight();
+            int framebufferWidth = mc.getWindow().getWidth();
+            int framebufferHeight = mc.getWindow().getHeight();
+            float devicePixelRatio = Math.max(1.0f, Math.max(
+                    framebufferWidth / (float) Math.max(1, width),
+                    framebufferHeight / (float) Math.max(1, height)
+            ));
+            float uiScale = getUiScale();
+
+            instance.beginFrame(width, height, devicePixelRatio);
+            frameStarted = true;
+            instance.save();
+            try {
+                instance.scale(0f, 0f, uiScale);
+                vg.accept(instance);
+            } finally {
+                instance.restore();
+            }
+        } finally {
+            try {
+                if (frameStarted)
+                    instance.endFrame();
+            } finally {
+                Shader2DRenderer.exitNanoVgFrameState(previousFrameState);
             }
         }
     }
