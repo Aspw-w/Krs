@@ -1,6 +1,7 @@
 package com.instrumentalist.krs.utils.render;
 
 import com.instrumentalist.krs.utils.nanovg.NVGFonts;
+import org.nvgu.NVGU;
 import org.nvgu.util.Alignment;
 
 import java.awt.Color;
@@ -8,7 +9,9 @@ import java.util.Locale;
 
 public final class CoordinateDisplay {
     private static final String[] DIRECTIONS = {"NORTH", "SOUTH", "EAST", "WEST"};
-    private static final String[] SEPARATORS = {", ", ", ", " | ", ", ", " ("};
+    private static final String[] SEPARATORS = {", ", ", ", "", ", ", " ("};
+    private static final int DIVIDER_INDEX = 2;
+    private static final float DIVIDER_GAP = 15f;
     private static final float SLOT_GROW_SPEED = 10f;
 
     private static final NumberField[] FIELDS = {
@@ -51,11 +54,16 @@ public final class CoordinateDisplay {
         return width;
     }
 
-    public static void render(float x, float y) {
+    public static void render(float x, float y, float dividerTop, float dividerBottom) {
         float cursor = x;
         for (int i = 0; i < FIELDS.length; i++) {
             cursor = FIELDS[i].render(cursor, y);
-            NVGFonts.INTER.drawText(SEPARATORS[i], cursor, y, fontSize, NanoVGTheme.ACCENT, Alignment.LEFT_TOP, true);
+            if (i == DIVIDER_INDEX) {
+                float dividerX = cursor + DIVIDER_GAP / 2f;
+                NVGU.INSTANCE.line(dividerX, dividerTop, dividerX, dividerBottom, 1f, NanoVGTheme.accent(60));
+            } else {
+                NVGFonts.INTER.drawText(SEPARATORS[i], cursor, y, fontSize, NanoVGTheme.ACCENT, Alignment.LEFT_TOP, true);
+            }
             cursor += separatorWidths[i];
         }
         NVGFonts.INTER.drawText(direction, cursor, y, fontSize, NanoVGTheme.ACCENT, Alignment.LEFT_TOP, true);
@@ -74,7 +82,7 @@ public final class CoordinateDisplay {
         cellWidth = widest;
         dotWidth = NVGFonts.INTER.getWidth(".", size);
         for (int i = 0; i < SEPARATORS.length; i++)
-            separatorWidths[i] = NVGFonts.INTER.getWidth(SEPARATORS[i], size);
+            separatorWidths[i] = i == DIVIDER_INDEX ? DIVIDER_GAP : NVGFonts.INTER.getWidth(SEPARATORS[i], size);
         closeParenWidth = NVGFonts.INTER.getWidth(")", size);
         float widestDirection = 0f;
         for (String name : DIRECTIONS)

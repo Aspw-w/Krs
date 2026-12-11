@@ -8,6 +8,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTimePacket;
+import com.instrumentalist.krs.utils.network.ServerTps;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.component.SwingAnimation;
@@ -56,6 +58,11 @@ public abstract class ClientPacketListenerMixin {
     )
     private void krs$captureLoadingSnapshot(CallbackInfo ci) {
         LoadingSnapshot.capture();
+    }
+
+    @Inject(method = "handleSetTime", at = @At("TAIL"))
+    private void krs$trackServerTps(ClientboundSetTimePacket packet, CallbackInfo ci) {
+        ServerTps.onTimeUpdate(packet.gameTime());
     }
 
     @Inject(method = "startWaitingForNewLevel", at = @At("TAIL"))

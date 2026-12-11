@@ -29,6 +29,7 @@ import com.instrumentalist.krs.utils.nanovg.MaterialIcon;
 import com.instrumentalist.krs.utils.nanovg.NanoVGManager;
 import com.instrumentalist.krs.utils.nanovg.NanoVGTextFormatter;
 import com.instrumentalist.krs.utils.nanovg.NVGFonts;
+import com.instrumentalist.krs.utils.network.ServerTps;
 import com.instrumentalist.krs.utils.render.CoordinateDisplay;
 import com.instrumentalist.krs.utils.render.NanoVGTheme;
 import com.instrumentalist.krs.utils.render.RenderUtil;
@@ -96,6 +97,8 @@ public class Interface extends Module {
     private static final float CHAT_SUGGESTION_GAP = 4f;
     private static final float CHAT_INPUT_TOP_OFFSET = 14f;
     private static final float INFO_HUD_ICON_GAP = 4f;
+    private static final float INFO_HUD_SECONDARY_GAP = 15f;
+    private static final float WATERMARK_DIVIDER_GAP = 20f;
     private static final Color MODULE_LIST_TAG_COLOR = new Color(176, 174, 194);
     private static final float MODULE_LIST_HORIZONTAL_GRADIENT_SPAN = 300f;
     private static final float WATERMARK_FADE_LENGTH = 0.7f;
@@ -581,9 +584,26 @@ public class Interface extends Module {
         float y;
 
         final boolean coordinates;
+        @Nullable String secondaryIcon;
+        String secondaryText = "";
+        float secondaryOffset;
 
         InfoHudEntry(String text, @Nullable String icon) {
             this(text, icon, NVGFonts.INTER.getWidth(text, HUD_FONT_SIZE), false);
+        }
+
+        InfoHudEntry(String text, @Nullable String icon, String secondaryIcon, String secondaryText, String[] secondaryWidthSamples) {
+            this(text, icon, NVGFonts.INTER.getWidth(text, HUD_FONT_SIZE) + secondaryExtraWidth(secondaryIcon, secondaryWidthSamples), false);
+            this.secondaryIcon = secondaryIcon;
+            this.secondaryText = secondaryText;
+            this.secondaryOffset = NVGFonts.INTER.getWidth(text, HUD_FONT_SIZE) + INFO_HUD_SECONDARY_GAP;
+        }
+
+        private static float secondaryExtraWidth(String secondaryIcon, String[] samples) {
+            float widest = 0f;
+            for (String sample : samples)
+                widest = Math.max(widest, NVGFonts.INTER.getWidth(sample, HUD_FONT_SIZE));
+            return INFO_HUD_SECONDARY_GAP + NVGFonts.ICON.getWidth(secondaryIcon, HUD_FONT_SIZE) + INFO_HUD_ICON_GAP + widest;
         }
 
         InfoHudEntry(String icon, float coordinatesWidth) {
@@ -990,9 +1010,9 @@ public class Interface extends Module {
         connectionEntries.add(new InfoHudEntry(connectionType, MaterialIcon.PUBLIC));
 
         if (!connectionType.equals("Singleplayer")) {
-            String pingText = (ping >= 0) ? ping + "ms" : "Unknown";
+            String pingText = ping > 0 ? ping + "ms" : "-- ms";
             connectionEntries.add(new InfoHudEntry(serverIp, MaterialIcon.LAN));
-            connectionEntries.add(new InfoHudEntry(pingText, MaterialIcon.SIGNAL));
+            connectionEntries.add(new InfoHudEntry(pingText, MaterialIcon.SIGNAL, MaterialIcon.SPEED, ServerTps.text(), ServerTps.widthSamples()));
         }
 
         startY = Math.min(startY, getChatSuggestionTop() - CHAT_SUGGESTION_GAP - connectionEntries.getFirst().height);
@@ -1086,10 +1106,18 @@ public class Interface extends Module {
         if (entry.icon != null)
             NVGFonts.ICON.drawText(entry.icon, entry.x + 8f, entry.y + 3f, HUD_FONT_SIZE, NanoVGTheme.ACCENT, Alignment.LEFT_TOP, true);
         if (entry.coordinates) {
-            CoordinateDisplay.render(entry.x + 8f + entry.iconWidth, entry.y + 4f);
+            CoordinateDisplay.render(entry.x + 8f + entry.iconWidth, entry.y + 4f, entry.y + 6f, entry.y + entry.height - 6f);
             return;
         }
         NVGFonts.INTER.drawText(entry.text, entry.x + 8f + entry.iconWidth, entry.y + 4f, HUD_FONT_SIZE, NanoVGTheme.ACCENT, Alignment.LEFT_TOP, true);
+        if (entry.secondaryIcon != null) {
+            float secondaryX = entry.x + 8f + entry.iconWidth + entry.secondaryOffset;
+            float dividerX = secondaryX - INFO_HUD_SECONDARY_GAP / 2f;
+            NVGU.INSTANCE.line(dividerX, entry.y + 6f, dividerX, entry.y + entry.height - 6f, 1f, NanoVGTheme.accent(60));
+            NVGFonts.ICON.drawText(entry.secondaryIcon, secondaryX, entry.y + 3f, HUD_FONT_SIZE, NanoVGTheme.ACCENT, Alignment.LEFT_TOP, true);
+            float secondaryTextX = secondaryX + NVGFonts.ICON.getWidth(entry.secondaryIcon, HUD_FONT_SIZE) + INFO_HUD_ICON_GAP;
+            NVGFonts.INTER.drawText(entry.secondaryText, secondaryTextX, entry.y + 4f, HUD_FONT_SIZE, NanoVGTheme.ACCENT, Alignment.LEFT_TOP, true);
+        }
     }
 
     private static float getChatSuggestionTop() {
@@ -2752,6 +2780,10 @@ public class Interface extends Module {
         private int fadeTarget = 255;
 
         private void update(String text, float x, float size, int fadeTarget) {
+            update(text, x, size, fadeTarget, NVGFonts.INTER_MEDIUM.getWidth(text, size));
+        }
+
+        private void update(String text, float x, float size, int fadeTarget, float width) {
             this.fadeTarget = fadeTarget;
             this.timeMillis = System.currentTimeMillis();
             this.originX = x;
@@ -2763,7 +2795,6 @@ public class Interface extends Module {
 
             int firstEnd = text.offsetByCodePoints(0, 1);
             int lastStart = text.offsetByCodePoints(text.length(), -1);
-            float width = NVGFonts.INTER_MEDIUM.getWidth(text, size);
             this.startX = x + NVGFonts.INTER_MEDIUM.getWidth(text.substring(0, firstEnd), size) * 0.5f;
             this.endX = x + width - NVGFonts.INTER_MEDIUM.getWidth(text.substring(lastStart), size) * 0.5f;
         }
@@ -2881,12 +2912,18 @@ public class Interface extends Module {
 
         switch (waterMarkMode.get().toLowerCase(Locale.ROOT)) {
             case "simple":
-                waterText = watermarkTitle() + " | " + mc.getFps() + " fps";
-                float boxWidth = NVGFonts.INTER_MEDIUM.getWidth(waterText, 20f) + 21f;
+                waterText = watermarkTitle();
+                String simpleFpsText = mc.getFps() + " fps";
+                float simpleTitleWidth = NVGFonts.INTER_MEDIUM.getWidth(waterText, 20f);
+                float simpleTextWidth = simpleTitleWidth + WATERMARK_DIVIDER_GAP + NVGFonts.INTER_MEDIUM.getWidth(simpleFpsText, 20f);
+                float boxWidth = simpleTextWidth + 21f;
                 float boxHeight = NVGFonts.INTER.getHeight(20f) + 13f;
                 NanoVGTheme.renderPanel(vg, 16f, 16f, boxWidth, boxHeight, NanoVGTheme.RADIUS_PANEL, 1f);
-                watermarkGlyphColour.update(waterText, 26f, 20f, WATERMARK_SOFT_WHITE);
+                watermarkGlyphColour.update(waterText + simpleFpsText, 26f, 20f, WATERMARK_SOFT_WHITE, simpleTextWidth);
                 NVGFonts.INTER_MEDIUM.drawGradientText(waterText, 26f, 22f, 20f, Alignment.LEFT_TOP, true, watermarkGlyphColour);
+                float dividerX = 26f + simpleTitleWidth + WATERMARK_DIVIDER_GAP / 2f;
+                vg.line(dividerX, 16f + 8f, dividerX, 16f + boxHeight - 8f, 1f, NanoVGTheme.accent(60));
+                NVGFonts.INTER_MEDIUM.drawGradientText(simpleFpsText, 26f + simpleTitleWidth + WATERMARK_DIVIDER_GAP, 22f, 20f, Alignment.LEFT_TOP, true, watermarkGlyphColour);
                 break;
 
             case "bullshit":
@@ -2924,8 +2961,9 @@ public class Interface extends Module {
 
         switch (waterMarkMode.get().toLowerCase(Locale.ROOT)) {
             case "simple":
-                waterText = watermarkTitle() + " | " + mc.getFps() + " fps";
-                float boxWidth = NVGFonts.INTER_MEDIUM.getWidth(waterText, 20f) + 21f;
+                waterText = watermarkTitle();
+                float boxWidth = NVGFonts.INTER_MEDIUM.getWidth(waterText, 20f) + WATERMARK_DIVIDER_GAP
+                        + NVGFonts.INTER_MEDIUM.getWidth(mc.getFps() + " fps", 20f) + 21f;
                 float boxHeight = NVGFonts.INTER.getHeight(20f) + 13f;
                 NanoVGTheme.renderPanelEffects(vg, 16f, 16f, boxWidth, boxHeight, NanoVGTheme.RADIUS_PANEL, 1f);
                 break;
