@@ -182,8 +182,9 @@ public class Freecam extends Module {
 
         if (noClip.get()) {
             double flySpeed = Simulation.flySpeed(speed.get());
-            if (sneak) flyMotion = flyMotion.add(0.0, -flySpeed * 3.0, 0.0);
-            if (jump) flyMotion = flyMotion.add(0.0, flySpeed * 3.0, 0.0);
+            double vertical = flySpeed * 3.0 * (sprint ? 2.0 : 1.0);
+            if (sneak) flyMotion = flyMotion.add(0.0, -vertical, 0.0);
+            if (jump) flyMotion = flyMotion.add(0.0, vertical, 0.0);
             flyMotion = flyMotion.add(Simulation.relative(strafeInput, forwardInput, flySpeed * (sprint ? 2.0 : 1.0), camYaw));
             camPos = camPos.add(flyMotion);
             flyMotion = new Vec3(flyMotion.x * 0.91, flyMotion.y * 0.6, flyMotion.z * 0.91);
@@ -723,7 +724,7 @@ public class Freecam extends Module {
             if (flying) {
                 if (onGround)
                     flying = false;
-                double vertical = flySpeed * 3.0;
+                double vertical = flySpeed * 3.0 * (sprinting ? 2.0 : 1.0);
                 if (sneak) motion = motion.add(0.0, -vertical, 0.0);
                 if (jump) motion = motion.add(0.0, vertical, 0.0);
             } else if (jump && onGround) {
