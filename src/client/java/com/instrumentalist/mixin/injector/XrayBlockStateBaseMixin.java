@@ -29,7 +29,8 @@ public abstract class XrayBlockStateBaseMixin {
         EventManager eventManager = Client.eventManager;
         if (eventManager == null
                 || !eventManager.hasListeners(BlockEvent.class)
-                || BlockEventCollisionGuard.isBypassingBlockEvent())
+                || BlockEventCollisionGuard.isBypassingBlockEvent()
+                || !BlockEventCollisionGuard.isLocalPlayerContext(context))
             return original;
 
         BlockEvent event = new BlockEvent(asState(), blockPos.immutable(), original);

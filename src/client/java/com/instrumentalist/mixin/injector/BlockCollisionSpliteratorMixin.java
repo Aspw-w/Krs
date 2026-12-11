@@ -55,7 +55,8 @@ public abstract class BlockCollisionSpliteratorMixin {
     }
 
     private boolean hasBlockEventShape(BlockState blockState) {
-        if (this.pos == null || Client.eventManager == null || !Client.eventManager.hasListeners(BlockEvent.class))
+        if (this.pos == null || Client.eventManager == null || !Client.eventManager.hasListeners(BlockEvent.class)
+                || !BlockEventCollisionGuard.isLocalPlayerContext(this.context))
             return false;
 
         if (blockState == krs$cachedBlockEventState && krs$cachedBlockEventPos != null && krs$cachedBlockEventPos.equals(this.pos))
