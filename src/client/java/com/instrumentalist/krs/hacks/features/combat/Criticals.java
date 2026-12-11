@@ -188,8 +188,8 @@ public class Criticals extends Module {
                 || ModuleManager.getModuleState(FlyModule.class)
                 || (ModuleManager.getModuleState(KillAura.class)
                 && KillAura.closestEntity != null
-                && (KillAura.randomTp.get()
-                || (KillAura.tpReach.get()
+                && (KillAura.usesPacketRandomTp()
+                || (KillAura.usesPacketTpReach()
                 && mc.player.distanceTo(KillAura.closestEntity) >= KillAura.attackRange.get()))))
             return;
         if (cooldownCheck.get() && player.getAttackStrengthScale(0f) < 0.8) return;

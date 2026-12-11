@@ -71,6 +71,12 @@ public class KillAura extends Module {
     private static final int RANDOM_TP_ATTEMPTS = 32;
     private static final int[] RANDOM_TP_VERTICAL_OFFSETS = {0, 1, -1, 2, -2};
     private static final double RANDOM_TP_COLLISION_MARGIN = 0.05D;
+    private static final int WURST_TP_MAX_WAYPOINTS = 2;
+    private static final double WURST_TP_MAX_SEGMENT = 8.0D;
+    private static final double WURST_TP_SWEEP_STEP = 0.25D;
+    private static final double WURST_TP_REACH_RADIUS_MARGIN = 0.5D;
+    private static final int WURST_TP_REACH_ANGLE_STEPS = 12;
+    private static final double WURST_TP_REACH_ANGLE_STEP = Math.PI / 12.0D;
     private static final double[] SMART_ROTATION_OFFSETS = {
             0.0D, 0.03125D, 0.0625D, 0.09375D,
             0.125D, 0.15625D, 0.1875D, 0.21875D,
@@ -314,9 +320,23 @@ public class KillAura extends Module {
     );
 
     @Setting
+    public static final BooleanValue wurstTpReach = new BooleanValue(
+            "Wurst TP Reach",
+            false,
+            tpReach::get
+    );
+
+    @Setting
     public static final BooleanValue randomTp = new BooleanValue(
             "Random TP",
             false
+    );
+
+    @Setting
+    public static final BooleanValue wurstRandomTp = new BooleanValue(
+            "Wurst Random TP",
+            false,
+            randomTp::get
     );
 
     @Setting
@@ -336,28 +356,28 @@ public class KillAura extends Module {
             0,
             60,
             "tick",
-            () -> tpReach.get() || randomTp.get()
+            () -> usesPacketTpReach() || usesPacketRandomTp()
     );
 
     @Setting
     private final BooleanValue tpBack = new BooleanValue(
             "TP Back",
             true,
-            () -> tpReach.get() || randomTp.get()
+            () -> usesPacketTpReach() || usesPacketRandomTp()
     );
 
     @Setting
     private final BooleanValue tpOnGroundPacket = new BooleanValue(
             "TP OnGround Packet",
             true,
-            () -> tpReach.get() || randomTp.get()
+            () -> usesPacketTpReach() || usesPacketRandomTp()
     );
 
     @Setting
     private final BooleanValue tpLines = new BooleanValue(
             "TP Lines",
             false,
-            () -> tpReach.get() || randomTp.get()
+            () -> usesPacketTpReach() || usesPacketRandomTp()
     );
 
     @Setting
@@ -397,6 +417,7 @@ public class KillAura extends Module {
     private int targetCandidatePoolCursor;
     private PendingTeleportSequence pendingTeleportSequence;
     private boolean sendingTeleportSequencePacket;
+    private Vec3 wurstVisualFrom;
     private static final int SHIELD_BREAK_RETRY_TICKS = 10;
     private int lastShieldBreakTargetId = -1;
     private final KillAuraProjectiles projectileAttacker = new KillAuraProjectiles();
@@ -576,6 +597,13 @@ public class KillAura extends Module {
     public void onMotion(MotionEvent event) {
         if (event.post)
             return;
+        Vec3 visualFrom = wurstVisualFrom;
+        wurstVisualFrom = null;
+        if (visualFrom != null && mc.player != null) {
+            mc.player.xo = visualFrom.x;
+            mc.player.yo = visualFrom.y;
+            mc.player.zo = visualFrom.z;
+        }
         String mode = autoBlockMode.get().toLowerCase(Locale.ROOT);
         if (!TimedBlockHandler.usesMotion(mode))
             return;
@@ -615,7 +643,7 @@ public class KillAura extends Module {
             return;
         }
 
-        if (pendingTeleportSequence != null && !tpReach.get() && !randomTp.get()) {
+        if (pendingTeleportSequence != null && !usesPacketTpReach() && !usesPacketRandomTp()) {
             reset();
             return;
         }
@@ -693,13 +721,28 @@ public class KillAura extends Module {
         closestEntity = closest.entity();
         TargetStrafe.tickPrediction();
 
+        boolean wurstTeleported = false;
+        if (!spreadingTeleport) {
+            if (usesWurstRandomTp())
+                wurstTeleported = wurstTeleport(resolveRandomTeleport(mc.player.position(), closestEntity, true));
+            if (!wurstTeleported && usesWurstTpReach())
+                wurstTeleported = wurstTeleport(resolveWurstReachRoute(closestEntity));
+        }
+        double closestSquaredDistance = wurstTeleported
+                ? EntityExtension.squaredBoxedDistanceTo(closestEntity, mc.player.getEyePosition())
+                : closest.squaredDistance();
+
         if (multiMode) {
             multiTargets.clear();
             int targetLimit = candidates.size();
+            Vec3 attackEyePos = mc.player.getEyePosition();
             for (int i = 0; i < targetLimit; i++) {
                 TargetCandidate candidate = candidates.get(i);
                 Entity target = candidate.entity();
-                if (candidate.squaredDistance() <= realAttackReachSquared && (canAttackThroughWalls || mc.player.hasLineOfSight(target)))
+                double squaredDistance = wurstTeleported
+                        ? EntityExtension.squaredBoxedDistanceTo(target, attackEyePos)
+                        : candidate.squaredDistance();
+                if (squaredDistance <= realAttackReachSquared && (canAttackThroughWalls || mc.player.hasLineOfSight(target)))
                     multiTargets.add(target);
             }
         } else {
@@ -730,11 +773,11 @@ public class KillAura extends Module {
                 realAttackReach,
                 false
         );
-        boolean canAttackTarget = closest.squaredDistance() <= realAttackReachSquared
+        boolean canAttackTarget = closestSquaredDistance <= realAttackReachSquared
                 && (canAttackThroughWalls || hasTargetVisibility || canHitVisibleAtRotation);
 
         if (TimedBlockHandler.isMode(currentAutoBlockMode)) {
-            timedBlockActive = timedBlock.shouldBlock(true, Math.sqrt(closest.squaredDistance()), realTargetReach);
+            timedBlockActive = timedBlock.shouldBlock(true, Math.sqrt(closestSquaredDistance), realTargetReach);
             if (!TimedBlockHandler.usesMotion(currentAutoBlockMode))
                 timedBlock.tick(currentAutoBlockMode, timedBlockActive, lagBlockTicks.get(), lagDelay.get());
             if (TimedBlockHandler.LAG_1.equals(currentAutoBlockMode) && canAttackTarget
@@ -879,11 +922,7 @@ public class KillAura extends Module {
                 for (Entity target : attackTargets) {
                     double squaredDistance = EntityExtension.squaredBoxedDistanceTo(target, mc.player);
                     boolean needsExtendedTeleport = squaredDistance >= baseAttackReachSquared;
-                    attackToEntity(
-                            target,
-                            randomTp.get() || (tpReach.get() && needsExtendedTeleport),
-                            needsExtendedTeleport
-                    );
+                    attackToEntity(target, needsExtendedTeleport);
                 }
 
                 finishAttackCycle(currentAutoBlockMode, yaw, pitch, closestEntity, canAutoBlock);
@@ -1812,7 +1851,7 @@ public class KillAura extends Module {
                                                 String autoBlockMode, float yaw, float pitch,
                                                 Entity blockTarget, boolean canAutoBlock) {
         int spreadTicks = Math.clamp(tpTicks.get(), 0, 60);
-        if (spreadTicks == 0 || attackTargets.isEmpty())
+        if (spreadTicks == 0 || attackTargets.isEmpty() || usesWurstRandomTp() || !usesPacketRandomTp() && !usesPacketTpReach())
             return false;
         int totalTicks = spreadTicks + 1;
 
@@ -1826,14 +1865,15 @@ public class KillAura extends Module {
         for (Entity target : attackTargets) {
             boolean needsExtendedTeleport = EntityExtension.squaredBoxedDistanceTo(target, simulatedEyePosition)
                     >= baseAttackReachSquared;
-            boolean teleport = randomTp.get() || (tpReach.get() && needsExtendedTeleport);
+            boolean teleport = usesPacketRandomTp() || (usesPacketTpReach() && needsExtendedTeleport);
             if (!teleport) {
-                steps.add(new TeleportAttackStep(target, false, true));
+                if (!needsExtendedTeleport || !tpReach.get())
+                    steps.add(new TeleportAttackStep(target, false, true));
                 continue;
             }
 
-            ResolvedTeleportPath resolvedPath = resolveTeleportPath(simulatedPosition, target, randomTp.get());
-            if (resolvedPath == null && randomTp.get() && needsExtendedTeleport)
+            ResolvedTeleportPath resolvedPath = resolveTeleportPath(simulatedPosition, target, usesPacketRandomTp());
+            if (resolvedPath == null && usesPacketRandomTp() && usesPacketTpReach() && needsExtendedTeleport)
                 resolvedPath = resolveTeleportPath(simulatedPosition, target, false);
 
             if (resolvedPath == null) {
@@ -1844,7 +1884,7 @@ public class KillAura extends Module {
 
             ArrayList<Vec3> paths = resolvedPath.positions();
             Vec3 arrivalPosition = resolvedPath.arrivalPosition();
-            steps.add(new TeleportGoStep(target, randomTp.get(), needsExtendedTeleport, simulatedPosition, paths));
+            steps.add(new TeleportGoStep(target, usesPacketRandomTp(), needsExtendedTeleport, simulatedPosition, paths));
             totalMovePackets += paths.size();
             steps.add(new TeleportAttackStep(target, !returnAfterAttack, false));
 
@@ -2204,6 +2244,137 @@ public class KillAura extends Module {
             return new ResolvedTeleportPath(paths.getLast(), paths);
         }
 
+        return resolveRandomTeleport(from, target, false);
+    }
+
+    private boolean wurstTeleport(ResolvedTeleportPath route) {
+        if (route == null || route.positions().isEmpty())
+            return false;
+
+        boolean onGround = mc.player.onGround();
+        boolean horizontalCollision = mc.player.horizontalCollision;
+        ArrayList<Vec3> hops = route.positions();
+        for (int i = 0; i < hops.size() - 1; i++)
+            sendTeleportMovePacket(hops.get(i), onGround, horizontalCollision);
+
+        wurstVisualFrom = mc.player.position();
+        mc.player.setPos(route.arrivalPosition());
+        return true;
+    }
+
+    private ResolvedTeleportPath resolveWurstReachRoute(Entity target) {
+        double attackReach = attackRange.get();
+        if (!Double.isFinite(attackReach) || attackReach <= 0.0D)
+            return null;
+
+        double attackReachSquared = square(attackReach);
+        if (EntityExtension.squaredBoxedDistanceTo(target, mc.player.getEyePosition()) <= attackReachSquared)
+            return null;
+
+        Vec3 from = mc.player.position();
+        Vec3 destination = findWurstReachDestination(target, attackReach, attackReachSquared);
+        if (destination == null)
+            return null;
+
+        ArrayList<Vec3> hops = buildWurstHops(from, destination, true);
+        if (hops == null || isSameExactPosition(hops.getLast(), from))
+            return null;
+
+        return new ResolvedTeleportPath(hops.getLast(), hops);
+    }
+
+    private Vec3 findWurstReachDestination(Entity target, double attackReach, double attackReachSquared) {
+        double minimumRadius = (target.getBbWidth() + mc.player.getBbWidth()) * 0.5D
+                + RANDOM_TP_COLLISION_MARGIN;
+        double maximumRadius = attackReach + target.getBbWidth() * 0.5D
+                - RANDOM_TP_COLLISION_MARGIN;
+        if (maximumRadius < minimumRadius)
+            return null;
+
+        double radius = Math.max(minimumRadius, maximumRadius - WURST_TP_REACH_RADIUS_MARGIN);
+        double baseAngle = Math.atan2(mc.player.getZ() - target.getZ(), mc.player.getX() - target.getX());
+        int baseY = Mth.floor(target.getBoundingBox().minY);
+
+        for (int index = 0; index <= WURST_TP_REACH_ANGLE_STEPS * 2; index++) {
+            int step = (index + 1) / 2;
+            double angle = baseAngle + (index % 2 == 0 ? step : -step) * WURST_TP_REACH_ANGLE_STEP;
+            int blockX = Mth.floor(target.getX() + Math.cos(angle) * radius);
+            int blockZ = Mth.floor(target.getZ() + Math.sin(angle) * radius);
+
+            for (int verticalOffset : RANDOM_TP_VERTICAL_OFFSETS) {
+                Vec3 candidate = Vec3.atBottomCenterOf(new BlockPos(blockX, baseY + verticalOffset, blockZ));
+                if (isValidRandomTeleportPosition(target, candidate, attackReachSquared))
+                    return candidate;
+            }
+        }
+
+        return null;
+    }
+
+    private ArrayList<Vec3> buildWurstHops(Vec3 from, Vec3 to, boolean allowPartial) {
+        ArrayList<Vec3> hops = new ArrayList<>(WURST_TP_MAX_WAYPOINTS + 1);
+        if (isClearTeleportSegment(from, to)) {
+            hops.add(to);
+            return hops;
+        }
+
+        ArrayList<Vec3> points = MainPathFinder.computePath(from, to);
+        if (points == null || points.isEmpty())
+            return null;
+
+        Vec3 current = from;
+        int nextIndex = 0;
+        while (hops.size() <= WURST_TP_MAX_WAYPOINTS) {
+            if (!hops.isEmpty() && isClearTeleportSegment(current, to)) {
+                hops.add(to);
+                return hops;
+            }
+
+            int reached = -1;
+            for (int i = points.size() - 1; i >= nextIndex; i--) {
+                if (isClearTeleportSegment(current, points.get(i))) {
+                    reached = i;
+                    break;
+                }
+            }
+            if (reached == -1)
+                break;
+
+            current = points.get(reached);
+            hops.add(current);
+            nextIndex = reached + 1;
+        }
+
+        if (!hops.isEmpty() && isSameExactPosition(hops.getLast(), to))
+            return hops;
+        return allowPartial && !hops.isEmpty() ? hops : null;
+    }
+
+    private boolean isClearTeleportSegment(Vec3 from, Vec3 to) {
+        if (from == null || to == null
+                || !Double.isFinite(to.x) || !Double.isFinite(to.y) || !Double.isFinite(to.z))
+            return false;
+
+        double length = from.distanceTo(to);
+        if (length > WURST_TP_MAX_SEGMENT)
+            return false;
+
+        AABB baseBox = mc.player.getBoundingBox().move(
+                -mc.player.getX(),
+                -mc.player.getY(),
+                -mc.player.getZ()
+        ).deflate(1.0E-7D);
+        int steps = Math.max(1, Mth.ceil(length / WURST_TP_SWEEP_STEP));
+        for (int step = 1; step <= steps; step++) {
+            Vec3 position = from.lerp(to, (double) step / steps);
+            if (!mc.level.noCollision(mc.player, baseBox.move(position)))
+                return false;
+        }
+
+        return true;
+    }
+
+    private ResolvedTeleportPath resolveRandomTeleport(Vec3 from, Entity target, boolean wurst) {
         double attackReach = attackRange.get();
         if (mc.player == null || mc.level == null || !Double.isFinite(attackReach) || attackReach <= 0.0D)
             return null;
@@ -2235,6 +2406,15 @@ public class KillAura extends Module {
                 if (isSameBlockPosition(from, candidate)
                         || !isValidRandomTeleportPosition(target, candidate, attackReachSquared))
                     continue;
+
+                if (wurst) {
+                    if (from.distanceToSqr(candidate) > square(WURST_TP_MAX_SEGMENT * (WURST_TP_MAX_WAYPOINTS + 1)))
+                        continue;
+                    ArrayList<Vec3> hops = buildWurstHops(from, candidate, false);
+                    if (hops != null)
+                        return new ResolvedTeleportPath(candidate, hops);
+                    continue;
+                }
 
                 ArrayList<Vec3> paths = MainPathFinder.computePath(from, candidate);
                 if (paths == null || paths.isEmpty())
@@ -2283,12 +2463,16 @@ public class KillAura extends Module {
         return EntityExtension.squaredBoxedDistanceTo(target, eyePosition) <= attackReachSquared;
     }
 
-    private void attackToEntity(Entity target, boolean tpMode, boolean needsExtendedTeleport) {
+    private void attackToEntity(Entity target, boolean needsExtendedTeleport) {
         ResolvedTeleportPath resolvedPath = null;
 
+        boolean tpMode = usesPacketRandomTp() || (usesPacketTpReach() && needsExtendedTeleport);
+        if (!tpMode && needsExtendedTeleport && tpReach.get())
+            return;
+
         if (tpMode) {
-            resolvedPath = resolveTeleportPath(mc.player.position(), target, randomTp.get());
-            if (resolvedPath == null && randomTp.get() && needsExtendedTeleport)
+            resolvedPath = resolveTeleportPath(mc.player.position(), target, usesPacketRandomTp());
+            if (resolvedPath == null && usesPacketRandomTp() && usesPacketTpReach() && needsExtendedTeleport)
                 resolvedPath = resolveTeleportPath(mc.player.position(), target, false);
 
             if (resolvedPath == null && needsExtendedTeleport)
@@ -2325,6 +2509,22 @@ public class KillAura extends Module {
                 ));
             }
         }
+    }
+
+    public static boolean usesWurstRandomTp() {
+        return randomTp.get() && wurstRandomTp.get();
+    }
+
+    public static boolean usesPacketRandomTp() {
+        return randomTp.get() && !wurstRandomTp.get();
+    }
+
+    public static boolean usesWurstTpReach() {
+        return tpReach.get() && wurstTpReach.get();
+    }
+
+    public static boolean usesPacketTpReach() {
+        return tpReach.get() && !wurstTpReach.get();
     }
 
     public static boolean isLocalAttack() {
@@ -2428,6 +2628,7 @@ public class KillAura extends Module {
     }
 
     private void reset() {
+        wurstVisualFrom = null;
         cancelPendingTeleportSequence();
 
         if (closestEntity != null)
