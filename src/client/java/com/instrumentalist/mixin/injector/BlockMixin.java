@@ -13,6 +13,6 @@ public abstract class BlockMixin {
 
     @ModifyReturnValue(method = "shouldRenderFace", at = @At("RETURN"))
     private static boolean xRayHook(boolean original, BlockState state, BlockState otherState, Direction side) {
-        return Xray.hookTransparentOre(state, original);
+        return Xray.hookTransparentOre(state, otherState, original);
     }
 }

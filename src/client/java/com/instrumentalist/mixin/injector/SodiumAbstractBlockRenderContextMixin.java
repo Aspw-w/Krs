@@ -28,6 +28,9 @@ public abstract class SodiumAbstractBlockRenderContextMixin {
     @ModifyReturnValue(method = "isFaceCulled", at = @At("RETURN"), require = 0)
     private boolean krs$xrayIsFaceCulled(boolean original, Direction face) {
         Boolean shouldDrawSide = Xray.shouldDrawSide(state, pos);
+        if (shouldDrawSide == null && face != null && Xray.isActive()
+                && Xray.revealsBedrockFace(state, level.getBlockState(pos.relative(face))))
+            return false;
         if (shouldDrawSide == null)
             shouldDrawSide = CaveFinder.shouldDrawFace(level, state, pos, face);
         return shouldDrawSide != null ? !shouldDrawSide : original;

@@ -67,12 +67,20 @@ public class Xray extends Module {
         return enabled;
     }
 
-    public static boolean hookTransparentOre(BlockState blockState, boolean original) {
+    public static boolean hookTransparentOre(BlockState blockState, BlockState neighborState, boolean original) {
         if (enabled) {
             if (isVisible(blockState, null)) return true;
+            if (revealsBedrockFace(blockState, neighborState)) return true;
             return isOpacityMode() && original;
         }
         return original;
+    }
+
+    public static boolean revealsBedrockFace(BlockState blockState, BlockState neighborState) {
+        return isOpacityMode()
+                && blockState != null
+                && blockState.is(Blocks.BEDROCK)
+                && (neighborState == null || !neighborState.is(Blocks.BEDROCK));
     }
 
     public static Boolean shouldDrawSide(BlockState blockState, BlockPos pos) {
@@ -89,7 +97,11 @@ public class Xray extends Module {
     }
 
     public static boolean shouldFullBright(BlockState blockState, BlockPos pos, BlockGetter level) {
-        return enabled && blockState != null && isVisible(blockState, pos, level);
+        if (!enabled || blockState == null)
+            return false;
+        if (isOpacityMode() && blockState.is(Blocks.BEDROCK))
+            return true;
+        return isVisible(blockState, pos, level);
     }
 
     public static boolean revealsFluidFace(FluidState fluid, BlockPos fluidPos, BlockState neighbor, BlockPos neighborPos, BlockGetter level) {
