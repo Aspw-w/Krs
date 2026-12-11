@@ -152,7 +152,6 @@ public final class VulkanUiEffects {
     private static GpuTextureView occluderView;
 
     private static final int BACKDROP_MARGIN = 128;
-    private static final int[] capturedRect = new int[4];
     private static final int[] blurredRect = new int[4];
     private static boolean sourceCaptured;
     private static float boundsMinX;
@@ -545,7 +544,7 @@ public final class VulkanUiEffects {
             sourceCaptured = false;
         }
         if (!sourceCaptured || sizeChanged) {
-            capturedRect[2] = 0;
+            sourceCaptured = false;
             blurredRect[2] = 0;
             blurCacheValid = false;
             cachedWidth = width;
@@ -555,23 +554,17 @@ public final class VulkanUiEffects {
         if (needRight <= needLeft || needBottom <= needTop)
             return;
 
-        if (!contains(capturedRect, needLeft, needTop, needRight, needBottom)) {
-            unionInto(capturedRect, needLeft, needTop, needRight, needBottom);
-            int left = capturedRect[0];
-            int top = capturedRect[1];
-            int right = capturedRect[2];
-            int bottom = capturedRect[3];
+        if (!sourceCaptured) {
             CommandEncoder copyEncoder = device.createCommandEncoder();
-            GpuTexture copySource = target.layered() ? target.backdropTexture() : target.colorTexture();
-            copyEncoder.copyTextureToTexture(copySource, sourceTexture, 0, left, height - bottom, left, height - bottom, right - left, bottom - top);
             if (target.layered()) {
-                RenderPassDescriptor.Builder builder = RenderPassDescriptor.builder(() -> "Krs UI layered backdrop", RenderPassLayouts.COLOR_ONLY);
-                builder.withAttachment(sourceView);
-                try (RenderPass pass = copyEncoder.createRenderPass(builder.build(new RenderPass.RenderArea(left, height - bottom, right - left, bottom - top)))) {
+                copyEncoder.copyTextureToTexture(target.backdropTexture(), sourceTexture, 0, 0, 0, 0, 0, width, height);
+                try (RenderPass pass = copyEncoder.createRenderPass(() -> "Krs UI layered backdrop", RenderPassLayouts.COLOR_ONLY, sourceView, Optional.empty())) {
                     pass.setPipeline(RenderSystem.getCompiledPipeline(LAYER_OVER_PIPELINE, pass.activeSubpass()));
                     pass.setUniform("InSampler", target.colorView(), RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
                     pass.draw(3, 1, 0, 0);
                 }
+            } else {
+                copyEncoder.copyTextureToTexture(target.colorTexture(), sourceTexture, 0, 0, 0, 0, 0, width, height);
             }
             sourceCaptured = true;
             blurredRect[2] = 0;
