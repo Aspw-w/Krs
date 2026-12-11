@@ -2,6 +2,7 @@ package com.instrumentalist.krs.utils.render;
 
 import com.instrumentalist.krs.utils.render.vulkan.VulkanCachedLayer;
 import com.instrumentalist.krs.utils.render.vulkan.VulkanNanoVG;
+import com.instrumentalist.krs.utils.render.vulkan.VulkanUiPasses;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
@@ -405,10 +406,15 @@ public final class GraphicsApiCompatibility {
             return;
         }
         if (layer != Layer.ESP && layer != Layer.IMGUI && VulkanNanoVG.isActive()) {
-            if (synchronous || !isVulkanCachedLayer(layer))
-                renderer.run();
-            else
-                VulkanCachedLayer.render(layer, renderer, skipped);
+            VulkanUiPasses.enterScope();
+            try {
+                if (synchronous || !isVulkanCachedLayer(layer))
+                    renderer.run();
+                else
+                    VulkanCachedLayer.render(layer, renderer, skipped);
+            } finally {
+                VulkanUiPasses.exitScope();
+            }
             return;
         }
 

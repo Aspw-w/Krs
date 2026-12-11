@@ -3,6 +3,7 @@ package com.instrumentalist.krs.utils.nanovg;
 import com.instrumentalist.krs.utils.IMinecraft;
 import com.instrumentalist.krs.utils.render.GraphicsApiCompatibility;
 import com.instrumentalist.krs.utils.render.vulkan.VulkanNanoVG;
+import com.instrumentalist.krs.utils.render.vulkan.VulkanUiPasses;
 import com.instrumentalist.krs.utils.render.Shader2DRenderer;
 import com.mojang.logging.LogUtils;
 import org.lwjgl.BufferUtils;
@@ -636,6 +637,7 @@ public class NanoVGManager implements IMinecraft {
 
     private void renderVulkan(NVGU instance, Consumer<NVGU> vg) {
         boolean frameStarted = false;
+        VulkanUiPasses.enterScope();
         Shader2DRenderer.NanoVgFrameState previousFrameState = Shader2DRenderer.enterNanoVgFrameState();
         try {
             int width = mc.getWindow().getScreenWidth();
@@ -662,7 +664,11 @@ public class NanoVGManager implements IMinecraft {
                 if (frameStarted)
                     instance.endFrame();
             } finally {
-                Shader2DRenderer.exitNanoVgFrameState(previousFrameState);
+                try {
+                    Shader2DRenderer.exitNanoVgFrameState(previousFrameState);
+                } finally {
+                    VulkanUiPasses.exitScope();
+                }
             }
         }
     }

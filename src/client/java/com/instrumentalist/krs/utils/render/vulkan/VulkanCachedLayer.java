@@ -6,6 +6,7 @@ import com.mojang.logging.LogUtils;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.commands.RenderPassDescriptor;
 import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTexture;
@@ -16,7 +17,6 @@ import org.slf4j.Logger;
 
 import java.util.EnumMap;
 import java.util.Map;
-import java.util.Optional;
 
 public final class VulkanCachedLayer {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -32,6 +32,11 @@ public final class VulkanCachedLayer {
     private int height;
     private boolean failed;
     private boolean valid;
+    private boolean empty = true;
+    private int drawnLeft;
+    private int drawnTop;
+    private int drawnRight;
+    private int drawnBottom;
     private boolean layerMode;
     private long lastFrameNanos;
     private float averageFrameNanos;
@@ -77,17 +82,35 @@ public final class VulkanCachedLayer {
         boolean redraw = resized || !valid || now >= nextRenderNanos;
 
         if (redraw) {
+            VulkanUiPasses.closePending();
             device.createCommandEncoder().clearColorTexture(colorTexture, TRANSPARENT);
             valid = false;
-            VulkanUiTarget.runInto(new VulkanUiTarget.Target(colorTexture, colorView, width, height, main.colorTexture()), renderer);
+            empty = true;
+            VulkanUiPasses.beginTracking(colorView);
+            try {
+                VulkanUiTarget.runInto(new VulkanUiTarget.Target(colorTexture, colorView, width, height, main.colorTexture()), renderer);
+            } finally {
+                VulkanUiPasses.closePending();
+                int[] bounds = VulkanUiPasses.endTracking();
+                drawnLeft = bounds[0];
+                drawnTop = bounds[1];
+                drawnRight = bounds[2];
+                drawnBottom = bounds[3];
+            }
+            empty = drawnRight <= drawnLeft || drawnBottom <= drawnTop;
             valid = true;
             scheduleNextRender(now);
         } else if (discard != null) {
             discard.run();
         }
 
+        if (empty)
+            return;
+        RenderPassDescriptor.Builder builder = RenderPassDescriptor.builder(() -> "Krs cached NanoVG layer", RenderPassLayouts.COLOR_ONLY);
+        builder.withAttachment(main.colorView());
+        RenderPass.RenderArea area = new RenderPass.RenderArea(drawnLeft, height - drawnBottom, drawnRight - drawnLeft, drawnBottom - drawnTop);
         CommandEncoder encoder = device.createCommandEncoder();
-        try (RenderPass pass = encoder.createRenderPass(() -> "Krs cached NanoVG layer", RenderPassLayouts.COLOR_ONLY, main.colorView(), Optional.empty())) {
+        try (RenderPass pass = encoder.createRenderPass(builder.build(area))) {
             pass.setPipeline(RenderSystem.getCompiledPipeline(VulkanUiEffects.LAYER_OVER_PIPELINE, pass.activeSubpass()));
             pass.setUniform("InSampler", colorView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             pass.draw(3, 1, 0, 0);
@@ -148,6 +171,7 @@ public final class VulkanCachedLayer {
     }
 
     private void destroy() {
+        VulkanUiPasses.closePending();
         if (colorView != null)
             colorView.close();
         if (colorTexture != null)

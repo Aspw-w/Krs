@@ -158,6 +158,10 @@ public final class VulkanUiEffects {
     private static float boundsMinY;
     private static float boundsMaxX;
     private static float boundsMaxY;
+    private static float drawMinX;
+    private static float drawMinY;
+    private static float drawMaxX;
+    private static float drawMaxY;
     private static boolean blurCacheValid;
     private static boolean occluderCleared;
     private static int cachedWidth;
@@ -202,8 +206,26 @@ public final class VulkanUiEffects {
         cachedBlurRadius = -1f;
     }
 
-    private static RenderPass mainPass(CommandEncoder encoder, VulkanUiTarget.Target target, String label) {
-        return encoder.createRenderPass(() -> label, RenderPassLayouts.COLOR_ONLY, target.colorView(), Optional.empty());
+    private static RenderPass mainPass(VulkanUiTarget.Target target, float frameWidth, float frameHeight) {
+        float scaleX = target.width() / frameWidth;
+        float scaleY = target.height() / frameHeight;
+        return VulkanUiPasses.color(target,
+                VulkanUiPasses.pixelFloor(drawMinX, scaleX), VulkanUiPasses.pixelFloor(drawMinY, scaleY),
+                VulkanUiPasses.pixelCeil(drawMaxX, scaleX), VulkanUiPasses.pixelCeil(drawMaxY, scaleY));
+    }
+
+    private static void resetDrawBounds() {
+        drawMinX = Float.POSITIVE_INFINITY;
+        drawMinY = Float.POSITIVE_INFINITY;
+        drawMaxX = Float.NEGATIVE_INFINITY;
+        drawMaxY = Float.NEGATIVE_INFINITY;
+    }
+
+    private static void includeDrawBounds(float minX, float minY, float maxX, float maxY) {
+        drawMinX = Math.min(drawMinX, minX);
+        drawMinY = Math.min(drawMinY, minY);
+        drawMaxX = Math.max(drawMaxX, maxX);
+        drawMaxY = Math.max(drawMaxY, maxY);
     }
 
     private static GpuSampler linear() {
@@ -229,14 +251,18 @@ public final class VulkanUiEffects {
         if (target == null)
             return;
 
-        if (glassRequests != null && !glassRequests.isEmpty())
-            drawGlass(frameWidth, frameHeight, target, glassRequests);
-        if (connectedGlassRequests != null && !connectedGlassRequests.isEmpty())
-            drawConnectedGlass(frameWidth, frameHeight, target, connectedGlassRequests);
-        if (blurRequests != null && !blurRequests.isEmpty())
-            drawBlur(frameWidth, frameHeight, target, blurRequests);
-        if (shadowRequests != null && !shadowRequests.isEmpty())
-            drawShadows(frameWidth, frameHeight, target, shadowRequests);
+        try {
+            if (glassRequests != null && !glassRequests.isEmpty())
+                drawGlass(frameWidth, frameHeight, target, glassRequests);
+            if (connectedGlassRequests != null && !connectedGlassRequests.isEmpty())
+                drawConnectedGlass(frameWidth, frameHeight, target, connectedGlassRequests);
+            if (blurRequests != null && !blurRequests.isEmpty())
+                drawBlur(frameWidth, frameHeight, target, blurRequests);
+            if (shadowRequests != null && !shadowRequests.isEmpty())
+                drawShadows(frameWidth, frameHeight, target, shadowRequests);
+        } finally {
+            VulkanUiPasses.release();
+        }
     }
 
     private static void drawBlur(float frameWidth, float frameHeight, VulkanUiTarget.Target target, List<Shader2DRenderer.BlurRequest> requests) {
@@ -278,12 +304,11 @@ public final class VulkanUiEffects {
             GpuDevice device = RenderSystem.getDevice();
             CommandEncoder encoder = device.createCommandEncoder();
             GpuBufferSlice slice = upload(encoder, device, EFFECT_DATA, EFFECT_UBO_BYTES);
-            try (RenderPass pass = mainPass(encoder, target, "Krs UI blur")) {
-                pass.setPipeline(RenderSystem.getCompiledPipeline(ROUNDED_BLUR_PIPELINE, pass.activeSubpass()));
-                pass.setUniform("KrsEffect", slice);
-                pass.setUniform("BlurTexture", pongView, linear());
-                pass.draw(6, batchCount, 0, 0);
-            }
+            RenderPass pass = mainPass(target, frameWidth, frameHeight);
+            pass.setPipeline(RenderSystem.getCompiledPipeline(ROUNDED_BLUR_PIPELINE, pass.activeSubpass()));
+            pass.setUniform("KrsEffect", slice);
+            pass.setUniform("BlurTexture", pongView, linear());
+            pass.draw(6, batchCount, 0, 0);
         }
     }
 
@@ -316,11 +341,10 @@ public final class VulkanUiEffects {
             GpuDevice device = RenderSystem.getDevice();
             CommandEncoder encoder = device.createCommandEncoder();
             GpuBufferSlice slice = upload(encoder, device, EFFECT_DATA, EFFECT_UBO_BYTES);
-            try (RenderPass pass = mainPass(encoder, target, "Krs UI shadow")) {
-                pass.setPipeline(RenderSystem.getCompiledPipeline(SHADOW_PIPELINE, pass.activeSubpass()));
-                pass.setUniform("KrsEffect", slice);
-                pass.draw(6, batchCount, 0, 0);
-            }
+            RenderPass pass = mainPass(target, frameWidth, frameHeight);
+            pass.setPipeline(RenderSystem.getCompiledPipeline(SHADOW_PIPELINE, pass.activeSubpass()));
+            pass.setUniform("KrsEffect", slice);
+            pass.draw(6, batchCount, 0, 0);
         }
     }
 
@@ -369,12 +393,11 @@ public final class VulkanUiEffects {
                 pass.setUniform("KrsEffect", slice);
                 pass.draw(6, batchCount, 0, 0);
             }
-            try (RenderPass pass = mainPass(encoder, target, "Krs UI glass")) {
-                pass.setPipeline(RenderSystem.getCompiledPipeline(GLASS_PIPELINE, pass.activeSubpass()));
-                pass.setUniform("KrsEffect", slice);
-                bindGlassTextures(pass);
-                pass.draw(6, batchCount, 0, 0);
-            }
+            RenderPass pass = mainPass(target, frameWidth, frameHeight);
+            pass.setPipeline(RenderSystem.getCompiledPipeline(GLASS_PIPELINE, pass.activeSubpass()));
+            pass.setUniform("KrsEffect", slice);
+            bindGlassTextures(pass);
+            pass.draw(6, batchCount, 0, 0);
         }
     }
 
@@ -431,13 +454,12 @@ public final class VulkanUiEffects {
                 pass.setUniform("KrsConnectedGlass", connectedSlice);
                 pass.draw(6, 1, 0, 0);
             }
-            try (RenderPass pass = mainPass(encoder, target, "Krs UI connected glass")) {
-                pass.setPipeline(RenderSystem.getCompiledPipeline(CONNECTED_PIPELINE, pass.activeSubpass()));
-                pass.setUniform("KrsEffect", effectSlice);
-                pass.setUniform("KrsConnectedGlass", connectedSlice);
-                bindGlassTextures(pass);
-                pass.draw(6, 1, 0, 0);
-            }
+            RenderPass pass = mainPass(target, frameWidth, frameHeight);
+            pass.setPipeline(RenderSystem.getCompiledPipeline(CONNECTED_PIPELINE, pass.activeSubpass()));
+            pass.setUniform("KrsEffect", effectSlice);
+            pass.setUniform("KrsConnectedGlass", connectedSlice);
+            bindGlassTextures(pass);
+            pass.draw(6, 1, 0, 0);
         }
     }
 
@@ -454,10 +476,20 @@ public final class VulkanUiEffects {
         if (target == null)
             return;
 
+        try {
+            drawIndicatorBatches(frameWidth, frameHeight, target, requests);
+        } finally {
+            VulkanUiPasses.release();
+        }
+    }
+
+    private static void drawIndicatorBatches(float frameWidth, float frameHeight, VulkanUiTarget.Target target,
+                                             List<Shader2DRenderer.IndicatorRequest> requests) {
         int requestIndex = 0;
         while (requestIndex < requests.size()) {
             MemoryUtil.memSet(MemoryUtil.memAddress(INDICATOR_DATA), 0, INDICATOR_UBO_BYTES);
             putVector(INDICATOR_DATA, 0, frameWidth, frameHeight, 0f, 0f);
+            resetDrawBounds();
             int batchCount = 0;
             while (requestIndex < requests.size() && batchCount < BATCH_SIZE) {
                 Shader2DRenderer.IndicatorRequest request = requests.get(requestIndex++);
@@ -468,6 +500,8 @@ public final class VulkanUiEffects {
                 float glowRadius = Math.max(0f, request.glowRadius);
                 float halfExtent = size * 0.72f + thickness + glowRadius + 2f;
                 putVector(INDICATOR_DATA, 16 + batchCount * 16, request.centerX, request.centerY, halfExtent, request.angle);
+                float reach = halfExtent * 1.4143f;
+                includeDrawBounds(request.centerX - reach, request.centerY - reach, request.centerX + reach, request.centerY + reach);
                 putVector(INDICATOR_DATA, 16 + BATCH_SIZE * 16 + batchCount * 16, size, thickness, glowRadius, clamp(request.pulse, 0f, 1f));
                 Color color = request.color;
                 putVector(INDICATOR_DATA, 16 + BATCH_SIZE * 32 + batchCount * 16,
@@ -480,11 +514,10 @@ public final class VulkanUiEffects {
             GpuDevice device = RenderSystem.getDevice();
             CommandEncoder encoder = device.createCommandEncoder();
             GpuBufferSlice slice = upload(encoder, device, INDICATOR_DATA, INDICATOR_UBO_BYTES);
-            try (RenderPass pass = mainPass(encoder, target, "Krs UI indicators")) {
-                pass.setPipeline(RenderSystem.getCompiledPipeline(INDICATOR_PIPELINE, pass.activeSubpass()));
-                pass.setUniform("KrsIndicator", slice);
-                pass.draw(6, batchCount, 0, 0);
-            }
+            RenderPass pass = mainPass(target, frameWidth, frameHeight);
+            pass.setPipeline(RenderSystem.getCompiledPipeline(INDICATOR_PIPELINE, pass.activeSubpass()));
+            pass.setUniform("KrsIndicator", slice);
+            pass.draw(6, batchCount, 0, 0);
         }
     }
 
@@ -495,23 +528,42 @@ public final class VulkanUiEffects {
         if (target == null)
             return;
 
+        try {
+            drawGlyphBatch(frameWidth, frameHeight, pixelRatio, atlas, instances, instanceCount, target);
+        } finally {
+            VulkanUiPasses.release();
+        }
+    }
+
+    private static void drawGlyphBatch(float frameWidth, float frameHeight, float pixelRatio, GlyphAtlas atlas, FloatBuffer instances, int instanceCount,
+                                       VulkanUiTarget.Target target) {
         GpuDevice device = RenderSystem.getDevice();
         GpuTextureView atlasView = atlas.prepareVulkanTexture();
         if (atlasView == null)
             return;
+
+        resetDrawBounds();
+        long instanceBase = MemoryUtil.memAddress(instances);
+        for (int index = 0; index < instanceCount; index++) {
+            long rect = instanceBase + (long) index * GLYPH_INSTANCE_BYTES;
+            float x = MemoryUtil.memGetFloat(rect);
+            float y = MemoryUtil.memGetFloat(rect + 4);
+            float width = MemoryUtil.memGetFloat(rect + 8);
+            float height = MemoryUtil.memGetFloat(rect + 12);
+            includeDrawBounds(Math.min(x, x + width), Math.min(y, y + height), Math.max(x, x + width), Math.max(y, y + height));
+        }
 
         CommandEncoder encoder = device.createCommandEncoder();
         putVector(SMALL_DATA, 0, frameWidth, frameHeight, Math.max(0.001f, pixelRatio), 0f);
         GpuBufferSlice uniform = upload(encoder, device, SMALL_DATA, GLYPH_UBO_BYTES);
         ByteBuffer instanceBytes = MemoryUtil.memByteBuffer(MemoryUtil.memAddress(instances), instanceCount * GLYPH_INSTANCE_BYTES);
         GpuBufferSlice instanceSlice = encoder.transientMemory().uploadGpu(instanceBytes, 16, GpuBuffer.USAGE_VERTEX);
-        try (RenderPass pass = mainPass(encoder, target, "Krs UI glyphs")) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(GLYPH_PIPELINE, pass.activeSubpass()));
-            pass.setUniform("KrsGlyph", uniform);
-            pass.setUniform("GlyphAtlasTexture", atlasView, linear());
-            pass.setVertexBuffer(0, instanceSlice);
-            pass.draw(6, instanceCount, 0, 0);
-        }
+        RenderPass pass = mainPass(target, frameWidth, frameHeight);
+        pass.setPipeline(RenderSystem.getCompiledPipeline(GLYPH_PIPELINE, pass.activeSubpass()));
+        pass.setUniform("KrsGlyph", uniform);
+        pass.setUniform("GlyphAtlasTexture", atlasView, linear());
+        pass.setVertexBuffer(0, instanceSlice);
+        pass.draw(6, instanceCount, 0, 0);
     }
 
     private static void ensureBackground(VulkanUiTarget.Target target, float blurRadius, float frameWidth, float frameHeight,
@@ -647,6 +699,10 @@ public final class VulkanUiEffects {
                 LAYER_OVER_PIPELINE, BLUR_PIPELINE, ROUNDED_BLUR_PIPELINE, SHADOW_PIPELINE, GLASS_MASK_PIPELINE, GLASS_PIPELINE,
                 CONNECTED_MASK_PIPELINE, CONNECTED_PIPELINE, INDICATOR_PIPELINE, GLYPH_PIPELINE})
             RenderSystem.getCompiledPipeline(pipeline, color);
+        RenderPassLayout.Subpass stencil = VulkanUiPasses.STENCIL_LAYOUT.subpass(0);
+        for (RenderPipeline pipeline : new RenderPipeline[]{
+                ROUNDED_BLUR_PIPELINE, SHADOW_PIPELINE, GLASS_PIPELINE, CONNECTED_PIPELINE, INDICATOR_PIPELINE, GLYPH_PIPELINE})
+            RenderSystem.getCompiledPipeline(pipeline, stencil);
     }
 
     private static void prepareOccluder(VulkanUiTarget.Target target) {
@@ -681,10 +737,13 @@ public final class VulkanUiEffects {
     private static void clearEffectData(float frameWidth, float frameHeight) {
         MemoryUtil.memSet(MemoryUtil.memAddress(EFFECT_DATA), 0, EFFECT_UBO_BYTES);
         putVector(EFFECT_DATA, 0, frameWidth, frameHeight, 0f, 0f);
+        resetDrawBounds();
     }
 
     private static void putEffectVector(int array, int index, float x, float y, float z, float w) {
         putVector(EFFECT_DATA, 16 + array * BATCH_SIZE * 16 + index * 16, x, y, z, w);
+        if (array == 0)
+            includeDrawBounds(Math.min(x, x + z), Math.min(y, y + w), Math.max(x, x + z), Math.max(y, y + w));
     }
 
     private static void putVector(ByteBuffer buffer, int offset, float x, float y, float z, float w) {
@@ -768,6 +827,7 @@ public final class VulkanUiEffects {
     }
 
     public static void destroy() {
+        VulkanUiPasses.closePending();
         closeBackgroundTextures();
         if (occluderView != null)
             occluderView.close();

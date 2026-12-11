@@ -9,16 +9,15 @@ import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.commands.RenderPassDescriptor;
 import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
 import com.mojang.renderpearl.api.pipeline.BlendFactor;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.CompareOp;
 import com.mojang.renderpearl.api.pipeline.DepthStencilState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
 import com.mojang.renderpearl.api.pipeline.StencilTest;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.AddressMode;
@@ -83,7 +82,8 @@ public final class VulkanNanoVG {
     private static final int MODE_STROKE_BASE = 4;
     private static final int MODE_STENCIL_CLEAR = 5;
 
-    private static final RenderPassLayout PASS_LAYOUT = RenderPassLayout.simple("Krs NanoVG", GpuFormat.RGBA8_UNORM, GpuFormat.D32_FLOAT_S8_UINT);
+    private static final int CALLS_PER_WINDOW = 80;
+    private static final int WINDOW_BYTES = CALLS_PER_WINDOW * UNIFORM_BYTES;
     private static final VertexFormat VERTEX_FORMAT = VertexFormat.builder(0)
             .addAttribute("Position", GpuFormat.RG32_FLOAT)
             .addAttribute("UV0", GpuFormat.RG32_FLOAT)
@@ -107,6 +107,16 @@ public final class VulkanNanoVG {
     private static int vertexCount;
     private static ByteBuffer uniforms = MemoryUtil.memAlloc(UNIFORM_BYTES * 256).order(ByteOrder.nativeOrder());
     private static int uniformCount;
+    private static int windowStride = WINDOW_BYTES;
+    private static int drawnLeft;
+    private static int drawnTop;
+    private static int drawnRight;
+    private static int drawnBottom;
+    private static CompiledRenderPipeline boundPipeline;
+    private static int boundWindow = -1;
+    private static GpuTextureView boundView;
+    private static GpuSampler boundSampler;
+    private static int boundUniform;
     private static ByteBuffer uniformUpload = MemoryUtil.memAlloc(UNIFORM_BYTES * 256);
     private static boolean precompiled;
     private static int[] callData = new int[256 * 8];
@@ -697,8 +707,7 @@ public final class VulkanNanoVG {
         if (target == null)
             return;
 
-        RenderPass.RenderArea area = drawnArea(target);
-        if (area == null)
+        if (!computeDrawnArea(target))
             return;
 
         boolean stencil = false;
@@ -714,31 +723,39 @@ public final class VulkanNanoVG {
         precompile();
 
         int alignment = Math.max(16, device.getDeviceInfo().limits().minUniformOffsetAlignment());
-        int stride = (UNIFORM_BYTES + alignment - 1) / alignment * alignment;
-        int uploadBytes = stride * uniformCount;
+        windowStride = (WINDOW_BYTES + alignment - 1) / alignment * alignment;
+        int windows = (uniformCount + CALLS_PER_WINDOW - 1) / CALLS_PER_WINDOW;
+        int uploadBytes = windowStride * windows;
         if (uniformUpload.capacity() < uploadBytes)
             uniformUpload = MemoryUtil.memRealloc(uniformUpload, Math.max(uploadBytes, uniformUpload.capacity() * 2));
-        CommandEncoder encoder = device.createCommandEncoder();
         long sourceBase = MemoryUtil.memAddress(uniforms);
         long targetBase = MemoryUtil.memAddress(uniformUpload);
-        for (int index = 0; index < uniformCount; index++)
-            MemoryUtil.memCopy(sourceBase + (long) index * UNIFORM_BYTES, targetBase + (long) index * stride, UNIFORM_BYTES);
+        for (int window = 0; window < windows; window++) {
+            int first = window * CALLS_PER_WINDOW;
+            int count = Math.min(CALLS_PER_WINDOW, uniformCount - first);
+            long destination = targetBase + (long) window * windowStride;
+            MemoryUtil.memCopy(sourceBase + (long) first * UNIFORM_BYTES, destination, (long) count * UNIFORM_BYTES);
+            if (count < CALLS_PER_WINDOW)
+                MemoryUtil.memSet(destination + (long) count * UNIFORM_BYTES, 0, (long) (CALLS_PER_WINDOW - count) * UNIFORM_BYTES);
+        }
+        CommandEncoder encoder = device.createCommandEncoder();
         GpuBufferSlice uniformSlice = encoder.transientMemory().uploadGpu(MemoryUtil.memByteBuffer(targetBase, uploadBytes), alignment, GpuBuffer.USAGE_UNIFORM);
         ByteBuffer vertexUpload = MemoryUtil.memByteBuffer(MemoryUtil.memAddress(vertices), vertexCount * VERTEX_BYTES);
         GpuBufferSlice vertexSlice = encoder.transientMemory().uploadGpu(vertexUpload, VERTEX_BYTES, GpuBuffer.USAGE_VERTEX);
 
-        RenderPassDescriptor.Builder builder = RenderPassDescriptor.builder(() -> "Krs NanoVG", stencil ? PASS_LAYOUT : RenderPassLayouts.COLOR_ONLY);
-        builder.withAttachment(target.colorView());
-        if (stencil)
-            builder.withAttachmentDontStore(stencilView, 1.0f, (byte) 0);
-        try (RenderPass pass = encoder.createRenderPass(builder.build(area))) {
+        try {
+            RenderPass pass = VulkanUiPasses.begin(target, stencil ? stencilView : null, drawnLeft, drawnTop, drawnRight, drawnBottom);
             pass.setVertexBuffer(0, vertexSlice);
+            resetBindState();
             for (int call = 0; call < callCount; call++)
-                drawCall(pass, call, uniformSlice, stride);
+                drawCall(pass, call, uniformSlice);
+        } finally {
+            resetBindState();
+            VulkanUiPasses.release();
         }
     }
 
-    private static RenderPass.RenderArea drawnArea(VulkanUiTarget.Target target) {
+    private static boolean computeDrawnArea(VulkanUiTarget.Target target) {
         float minX = Float.POSITIVE_INFINITY;
         float minY = Float.POSITIVE_INFINITY;
         float maxX = Float.NEGATIVE_INFINITY;
@@ -758,17 +775,15 @@ public final class VulkanNanoVG {
                 maxY = y;
         }
         if (!(maxX >= minX) || !(maxY >= minY))
-            return null;
+            return false;
 
         float scaleX = target.width() / viewWidth;
         float scaleY = target.height() / viewHeight;
-        int left = Math.clamp((long) Math.floor(minX * scaleX) - 2L, 0, target.width());
-        int right = Math.clamp((long) Math.ceil(maxX * scaleX) + 2L, 0, target.width());
-        int top = Math.clamp((long) Math.floor(minY * scaleY) - 2L, 0, target.height());
-        int bottom = Math.clamp((long) Math.ceil(maxY * scaleY) + 2L, 0, target.height());
-        if (right <= left || bottom <= top)
-            return null;
-        return new RenderPass.RenderArea(left, target.height() - bottom, right - left, bottom - top);
+        drawnLeft = Math.clamp(VulkanUiPasses.pixelFloor(minX, scaleX), 0, target.width());
+        drawnRight = Math.clamp(VulkanUiPasses.pixelCeil(maxX, scaleX), 0, target.width());
+        drawnTop = Math.clamp(VulkanUiPasses.pixelFloor(minY, scaleY), 0, target.height());
+        drawnBottom = Math.clamp(VulkanUiPasses.pixelCeil(maxY, scaleY), 0, target.height());
+        return drawnRight > drawnLeft && drawnBottom > drawnTop;
     }
 
     private static void precompile() {
@@ -777,12 +792,12 @@ public final class VulkanNanoVG {
         precompiled = true;
         long sourceOver = 2L | 128L << 16 | 2L << 32 | 128L << 48;
         for (int mode = MODE_DRAW; mode <= MODE_STENCIL_CLEAR; mode++)
-            RenderSystem.getCompiledPipeline(pipeline(mode, sourceOver, true), PASS_LAYOUT.subpass(0));
+            RenderSystem.getCompiledPipeline(pipeline(mode, sourceOver, true), VulkanUiPasses.STENCIL_LAYOUT.subpass(0));
         RenderSystem.getCompiledPipeline(pipeline(MODE_DRAW, sourceOver, false), RenderPassLayouts.COLOR_ONLY.subpass(0));
         VulkanUiEffects.precompile();
     }
 
-    private static void drawCall(RenderPass pass, int call, GpuBufferSlice uniformSlice, int stride) {
+    private static void drawCall(RenderPass pass, int call, GpuBufferSlice uniformSlice) {
         int base = call * 8;
         int type = callData[base];
         int image = callData[base + 1];
@@ -795,56 +810,76 @@ public final class VulkanNanoVG {
 
         switch (type) {
             case CALL_FILL -> {
-                bind(pass, MODE_FILL_STENCIL, blend, uniformSlice, stride, uniform, 0);
+                bind(pass, MODE_FILL_STENCIL, blend, uniformSlice, uniform, 0);
                 for (int path = 0; path < paths; path++)
-                    drawRange(pass, pathData[(pathStart + path) * 4], pathData[(pathStart + path) * 4 + 1]);
-                bind(pass, MODE_STENCIL_EQUAL_ZERO, blend, uniformSlice, stride, uniform + 1, image);
+                    drawRange(pass, pathData[(pathStart + path) * 4], pathData[(pathStart + path) * 4 + 1], boundUniform);
+                bind(pass, MODE_STENCIL_EQUAL_ZERO, blend, uniformSlice, uniform + 1, image);
                 for (int path = 0; path < paths; path++)
-                    drawRange(pass, pathData[(pathStart + path) * 4 + 2], pathData[(pathStart + path) * 4 + 3]);
-                bind(pass, MODE_STENCIL_COVER, blend, uniformSlice, stride, uniform + 1, image);
-                drawRange(pass, triangleOffset, triangleCount);
+                    drawRange(pass, pathData[(pathStart + path) * 4 + 2], pathData[(pathStart + path) * 4 + 3], boundUniform);
+                bind(pass, MODE_STENCIL_COVER, blend, uniformSlice, uniform + 1, image);
+                drawRange(pass, triangleOffset, triangleCount, boundUniform);
             }
             case CALL_CONVEX_FILL -> {
-                bind(pass, MODE_DRAW, blend, uniformSlice, stride, uniform, image);
+                bind(pass, MODE_DRAW, blend, uniformSlice, uniform, image);
                 for (int path = 0; path < paths; path++) {
-                    drawRange(pass, pathData[(pathStart + path) * 4], pathData[(pathStart + path) * 4 + 1]);
-                    drawRange(pass, pathData[(pathStart + path) * 4 + 2], pathData[(pathStart + path) * 4 + 3]);
+                    drawRange(pass, pathData[(pathStart + path) * 4], pathData[(pathStart + path) * 4 + 1], boundUniform);
+                    drawRange(pass, pathData[(pathStart + path) * 4 + 2], pathData[(pathStart + path) * 4 + 3], boundUniform);
                 }
             }
             case CALL_STROKE -> {
-                bind(pass, MODE_STROKE_BASE, blend, uniformSlice, stride, uniform + 1, image);
+                bind(pass, MODE_STROKE_BASE, blend, uniformSlice, uniform + 1, image);
                 for (int path = 0; path < paths; path++)
-                    drawRange(pass, pathData[(pathStart + path) * 4 + 2], pathData[(pathStart + path) * 4 + 3]);
-                bind(pass, MODE_STENCIL_EQUAL_ZERO, blend, uniformSlice, stride, uniform, image);
+                    drawRange(pass, pathData[(pathStart + path) * 4 + 2], pathData[(pathStart + path) * 4 + 3], boundUniform);
+                bind(pass, MODE_STENCIL_EQUAL_ZERO, blend, uniformSlice, uniform, image);
                 for (int path = 0; path < paths; path++)
-                    drawRange(pass, pathData[(pathStart + path) * 4 + 2], pathData[(pathStart + path) * 4 + 3]);
-                bind(pass, MODE_STENCIL_CLEAR, blend, uniformSlice, stride, uniform, image);
+                    drawRange(pass, pathData[(pathStart + path) * 4 + 2], pathData[(pathStart + path) * 4 + 3], boundUniform);
+                bind(pass, MODE_STENCIL_CLEAR, blend, uniformSlice, uniform, image);
                 for (int path = 0; path < paths; path++)
-                    drawRange(pass, pathData[(pathStart + path) * 4 + 2], pathData[(pathStart + path) * 4 + 3]);
+                    drawRange(pass, pathData[(pathStart + path) * 4 + 2], pathData[(pathStart + path) * 4 + 3], boundUniform);
             }
             case CALL_TRIANGLES -> {
-                bind(pass, MODE_DRAW, blend, uniformSlice, stride, uniform, image);
-                drawRange(pass, triangleOffset, triangleCount);
+                bind(pass, MODE_DRAW, blend, uniformSlice, uniform, image);
+                drawRange(pass, triangleOffset, triangleCount, boundUniform);
             }
             default -> {
             }
         }
     }
 
-    private static void drawRange(RenderPass pass, int first, int count) {
+    private static void drawRange(RenderPass pass, int first, int count, int uniform) {
         if (count > 0)
-            pass.draw(count, 1, first, 0);
+            pass.draw(count, 1, first, uniform % CALLS_PER_WINDOW);
     }
 
-    private static void bind(RenderPass pass, int mode, long blend, GpuBufferSlice uniformSlice, int stride, int uniform, int image) {
-        pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline(mode, blend, pass.activeSubpass().depthStencilAttachment() >= 0), pass.activeSubpass()));
-        pass.setUniform("NanoVGFrag", uniformSlice.slice((long) uniform * stride, UNIFORM_BYTES));
+    private static void resetBindState() {
+        boundPipeline = null;
+        boundWindow = -1;
+        boundView = null;
+        boundSampler = null;
+        boundUniform = 0;
+    }
+
+    private static void bind(RenderPass pass, int mode, long blend, GpuBufferSlice uniformSlice, int uniform, int image) {
+        CompiledRenderPipeline compiled = RenderSystem.getCompiledPipeline(pipeline(mode, blend, pass.activeSubpass().depthStencilAttachment() >= 0), pass.activeSubpass());
         Texture texture = image != 0 ? TEXTURES.get(image) : null;
-        if (texture != null) {
-            pass.setUniform("NanoVGTexture", texture.view, texture.sampler());
-        } else {
-            pass.setUniform("NanoVGTexture", dummyView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+        GpuTextureView view = texture != null ? texture.view : dummyView;
+        GpuSampler sampler = texture != null ? texture.sampler() : RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+        int window = uniform / CALLS_PER_WINDOW;
+        boolean pipelineChanged = compiled != boundPipeline;
+        if (pipelineChanged) {
+            pass.setPipeline(compiled);
+            boundPipeline = compiled;
         }
+        if (pipelineChanged || window != boundWindow) {
+            pass.setUniform("NanoVGFrag", uniformSlice.slice((long) window * windowStride, WINDOW_BYTES));
+            boundWindow = window;
+        }
+        if (pipelineChanged || view != boundView || sampler != boundSampler) {
+            pass.setUniform("NanoVGTexture", view, sampler);
+            boundView = view;
+            boundSampler = sampler;
+        }
+        boundUniform = uniform;
     }
 
     private static RenderPipeline pipeline(int mode, long blend, boolean stencil) {
@@ -927,6 +962,7 @@ public final class VulkanNanoVG {
         if (stencilTexture != null && !stencilTexture.isClosed()
                 && stencilTexture.getWidth(0) == width && stencilTexture.getHeight(0) == height)
             return;
+        VulkanUiPasses.closePending();
         if (stencilView != null)
             stencilView.close();
         if (stencilTexture != null)
@@ -950,6 +986,7 @@ public final class VulkanNanoVG {
     }
 
     private static void destroyResources() {
+        VulkanUiPasses.closePending();
         for (Texture texture : TEXTURES.values())
             texture.close();
         TEXTURES.clear();

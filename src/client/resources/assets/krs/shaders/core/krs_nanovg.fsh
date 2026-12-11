@@ -2,24 +2,27 @@
 #extension GL_ARB_separate_shader_objects : require
 
 layout(std140) uniform NanoVGFrag {
-    vec4 ViewSize;
-    vec4 ScissorMat0;
-    vec4 ScissorMat1;
-    vec4 ScissorMat2;
-    vec4 PaintMat0;
-    vec4 PaintMat1;
-    vec4 PaintMat2;
-    vec4 InnerCol;
-    vec4 OuterCol;
-    vec4 ScissorExtScale;
-    vec4 ExtentRadiusFeather;
-    vec4 StrokeParams;
+    vec4 NanoVGData[960];
 };
 
 uniform sampler2D NanoVGTexture;
 
 layout(location = 0) in vec2 ftcoord;
 layout(location = 1) in vec2 fpos;
+layout(location = 2) flat in int vCallBase;
+
+#define ViewSize NanoVGData[vCallBase + 0]
+#define ScissorMat0 NanoVGData[vCallBase + 1]
+#define ScissorMat1 NanoVGData[vCallBase + 2]
+#define ScissorMat2 NanoVGData[vCallBase + 3]
+#define PaintMat0 NanoVGData[vCallBase + 4]
+#define PaintMat1 NanoVGData[vCallBase + 5]
+#define PaintMat2 NanoVGData[vCallBase + 6]
+#define InnerCol NanoVGData[vCallBase + 7]
+#define OuterCol NanoVGData[vCallBase + 8]
+#define ScissorExtScale NanoVGData[vCallBase + 9]
+#define ExtentRadiusFeather NanoVGData[vCallBase + 10]
+#define StrokeParams NanoVGData[vCallBase + 11]
 
 layout(location = 0) out vec4 fragColor;
 
