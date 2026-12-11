@@ -8,7 +8,6 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import com.instrumentalist.krs.hacks.ModuleManager;
 import com.instrumentalist.krs.hacks.features.render.LegacyRenderer;
 import com.instrumentalist.krs.hacks.features.render.NoRender;
-import com.instrumentalist.krs.hacks.features.movement.LongJump;
 import com.instrumentalist.krs.hacks.features.player.Freecam;
 import com.instrumentalist.krs.hacks.features.render.WidelyPutin;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
@@ -116,16 +115,6 @@ public abstract class CameraMixin implements IMinecraft {
         setPosition(Freecam.getCamPos(partialTicks));
         setRotation(Freecam.getCamYaw(), Freecam.getCamPitch());
         applyFreecamThirdPersonPull();
-    }
-
-    @Inject(method = "update(Lnet/minecraft/client/DeltaTracker;)V",
-            at = @At(value = "INVOKE",
-                    target = "Lnet/minecraft/client/Camera;alignWithEntity(F)V",
-                    shift = At.Shift.AFTER))
-    private void longJumpSilentCameraHook(DeltaTracker deltaTracker, CallbackInfo ci) {
-        LongJump longJump = ModuleManager.getModule(LongJump.class);
-        if (!ModuleManager.getModuleState(Freecam.class) && longJump != null && longJump.shouldUseMatrix2SilentCamera())
-            setPosition(longJump.getMatrix2SilentCameraPosition());
     }
 
     @Inject(method = "update(Lnet/minecraft/client/DeltaTracker;)V",

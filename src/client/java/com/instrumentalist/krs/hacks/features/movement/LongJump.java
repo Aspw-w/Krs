@@ -30,10 +30,9 @@ public class LongJump extends Module {
     );
 
     @Setting
-    public static final BooleanValue airViewBobbing = new BooleanValue("Air View Bobbing", true);
+    public static final BooleanValue airViewBobbing = new BooleanValue("Air View Bobbing", false);
 
     private boolean start;
-    private Vec3 matrix2StartCameraPosition = Vec3.ZERO;
     private boolean matrix2Started;
     private boolean matrix2Airborne;
     private int grimTicks;
@@ -64,7 +63,6 @@ public class LongJump extends Module {
         matrix2Started = false;
         matrix2Airborne = false;
         start = false;
-        matrix2StartCameraPosition = Vec3.ZERO;
         grimTicks = 0;
         TimerUtil.reset();
     }
@@ -75,7 +73,6 @@ public class LongJump extends Module {
             matrix2Started = false;
             matrix2Airborne = false;
             start = false;
-            matrix2StartCameraPosition = Vec3.ZERO;
             grimTicks = 0;
             return;
         }
@@ -105,19 +102,12 @@ public class LongJump extends Module {
                     matrix2Started = false;
                     matrix2Airborne = false;
                     start = false;
-                    matrix2StartCameraPosition = Vec3.ZERO;
                     return;
                 }
 
                 if (!start) {
                     matrix2Started = false;
                     matrix2Airborne = false;
-
-                    if (mc.player != null)
-                        matrix2StartCameraPosition = new Vec3(mc.player.getX(), mc.player.getEyeY(), mc.player.getZ());
-                    else
-                        matrix2StartCameraPosition = Vec3.ZERO;
-
                     start = true;
                     return;
                 }
@@ -223,13 +213,5 @@ public class LongJump extends Module {
                 setState(false);
                 break;
         }
-    }
-
-    public boolean shouldUseMatrix2SilentCamera() {
-        return tempEnabled && matrix2StartCameraPosition != Vec3.ZERO;
-    }
-
-    public Vec3 getMatrix2SilentCameraPosition() {
-        return matrix2StartCameraPosition;
     }
 }
