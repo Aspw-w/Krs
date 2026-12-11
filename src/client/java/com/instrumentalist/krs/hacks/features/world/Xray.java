@@ -8,6 +8,7 @@ import com.instrumentalist.krs.utils.value.FloatValue;
 import com.instrumentalist.krs.utils.world.BlockUtil;
 import it.unimi.dsi.fastutil.objects.ReferenceOpenHashSet;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -123,8 +124,21 @@ public class Xray extends Module {
     public static boolean isVisible(BlockState blockState, BlockPos pos, BlockGetter level) {
         if (!isXrayBlock(blockState.getBlock())) return false;
         if (!bypassAntiXray.get() || pos == null || level == null) return true;
-        return BlockUtil.INSTANCE.isFullSurroundedBlock(level, pos);
+        if (blockState.is(Blocks.WATER) || blockState.is(Blocks.LAVA)) return true;
+        if (BlockUtil.INSTANCE.isFullSurroundedBlock(level, pos)) return true;
+
+        Block block = blockState.getBlock();
+        BlockPos.MutableBlockPos neighborPos = NEIGHBOR_POS.get();
+        for (Direction direction : DIRECTIONS) {
+            neighborPos.setWithOffset(pos, direction);
+            if (level.getBlockState(neighborPos).is(block) && BlockUtil.INSTANCE.isFullSurroundedBlock(level, neighborPos))
+                return true;
+        }
+        return false;
     }
+
+    private static final Direction[] DIRECTIONS = Direction.values();
+    private static final ThreadLocal<BlockPos.MutableBlockPos> NEIGHBOR_POS = ThreadLocal.withInitial(BlockPos.MutableBlockPos::new);
 
     private static volatile Set<Block> xrayBlocks;
 

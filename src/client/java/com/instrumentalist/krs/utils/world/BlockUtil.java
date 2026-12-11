@@ -3,6 +3,7 @@ package com.instrumentalist.krs.utils.world;
 import com.instrumentalist.krs.utils.IMinecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Blocks;
 
@@ -21,7 +22,7 @@ public final class BlockUtil implements IMinecraft {
         BlockPos.MutableBlockPos adjacentPos = ADJACENT_POS.get();
         for (Direction direction : DIRECTIONS) {
             var adjacentState = world.getBlockState(adjacentPos.setWithOffset(pos, direction));
-            if (adjacentState.is(Blocks.AIR) || adjacentState.is(Blocks.WATER) || adjacentState.is(Blocks.LAVA))
+            if (adjacentState.is(Blocks.AIR) || adjacentState.is(Blocks.CAVE_AIR) || adjacentState.getFluidState().is(FluidTags.WATER) || adjacentState.is(Blocks.LAVA))
                 return true;
         }
 
