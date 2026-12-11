@@ -195,9 +195,13 @@ public class NoFall extends Module {
             case "no ground" -> event.onGround = false;
             case "cubecraft" -> {
                 if (motionY < -0.5) {
+                    double nextFallStep = -motionY;
+                    double lastFallStep = Math.max(0.0, player.yo - player.getY());
+                    double triggerDistance = Math.max(2.0, nextFallStep + 0.5);
+                    double offset = Math.max(2.0, lastFallStep + 1.0);
                     double distanceToGround = getDistanceToGround();
-                    if (distanceToGround >= 0.0 && distanceToGround <= 2.0 && !hasBlockAbove(2.0) && !hasPowderSnowNearby(2.0)) {
-                        event.y += 2;
+                    if (distanceToGround >= 0.0 && distanceToGround <= triggerDistance && !hasBlockAbove(offset) && !hasPowderSnowNearby(triggerDistance)) {
+                        event.y += offset;
                         event.onGround = false;
                         event.isMoving = true;
                     }
