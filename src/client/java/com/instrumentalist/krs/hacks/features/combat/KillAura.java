@@ -322,6 +322,13 @@ public class KillAura extends Module {
     );
 
     @Setting
+    private final BooleanValue tpIgnoreVoidTargets = new BooleanValue(
+            "TP Ignore Void Targets",
+            false,
+            tpReach::get
+    );
+
+    @Setting
     public static final BooleanValue wurstTpReach = new BooleanValue(
             "Wurst TP Reach",
             false,
@@ -703,6 +710,8 @@ public class KillAura extends Module {
         boolean teamsEnabled = ModuleManager.getModuleState(Teams.class);
 
         boolean onlyPlayerTargets = onlyPlayers.get();
+        boolean ignoreVoidTargets = tpReach.get() && tpIgnoreVoidTargets.get();
+        double voidLevel = mc.level.getMinY();
         Vec3 playerEyePos = mc.player.getEyePosition();
 
         for (Entity entity : mc.level.entitiesForRendering()) {
@@ -715,7 +724,8 @@ public class KillAura extends Module {
             double squaredDistance = EntityExtension.squaredBoxedDistanceTo(entity, playerEyePos);
             if (squaredDistance > realTargetReachSquared
                     || BehaviorUtils.isBot(livingEntity, antiBotEnabled)
-                    || BehaviorUtils.isTeammate(livingEntity, teamsEnabled)) continue;
+                    || BehaviorUtils.isTeammate(livingEntity, teamsEnabled)
+                    || ignoreVoidTargets && !entity.onGround() && EntityExtension.isFallingToVoid(entity, voidLevel, 0.0)) continue;
 
             TargetCandidate candidate = acquireTargetCandidate(
                     entity,
