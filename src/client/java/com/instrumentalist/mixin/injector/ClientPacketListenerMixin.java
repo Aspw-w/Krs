@@ -15,12 +15,14 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-
 import java.util.Optional;
+import com.instrumentalist.krs.hacks.features.world.NoLoadingDelay;
+import com.instrumentalist.krs.utils.render.LoadingSnapshot;
+import net.minecraft.client.gui.screens.LevelLoadingScreen;
+import net.minecraft.client.gui.screens.Screen;
 
 @Mixin(ClientPacketListener.class)
 public abstract class ClientPacketListenerMixin {
-
     @WrapOperation(method = "handleSwingAnimation", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;swing(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;Z)Z"))
     private boolean legacyRendererServerSwingHook(LivingEntity instance, InteractionHand hand, SwingAnimation animation, boolean sendToSwingingEntity, Operation<Boolean> original) {
         if (!(instance instanceof LocalPlayer))
@@ -34,5 +36,31 @@ public abstract class ClientPacketListenerMixin {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player != null && packet.id() == player.getId() && Velocity.hookExplosionKnockback(Optional.of(packet.impulse())).isEmpty())
             ci.cancel();
+    }
+
+    @WrapOperation(
+            method = "startWaitingForNewLevel",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;setScreenAndShow(Lnet/minecraft/client/gui/screens/Screen;)V")
+    )
+    private void krs$skipLoadingScreenFrame(Minecraft minecraft, Screen screen, Operation<Void> original) {
+        if (!NoLoadingDelay.isActive()) {
+            original.call(minecraft, screen);
+            return;
+        }
+        minecraft.gui.setScreen(screen);
+    }
+
+    @Inject(
+            method = "handleConfigurationStart",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;clearClientLevel(Lnet/minecraft/client/gui/screens/Screen;)V")
+    )
+    private void krs$captureLoadingSnapshot(CallbackInfo ci) {
+        LoadingSnapshot.capture();
+    }
+
+    @Inject(method = "startWaitingForNewLevel", at = @At("TAIL"))
+    private void krs$closeLoadingScreen(CallbackInfo ci) {
+        if (NoLoadingDelay.isActive() && Minecraft.getInstance().gui.screen() instanceof LevelLoadingScreen loadingScreen)
+            loadingScreen.onClose();
     }
 }

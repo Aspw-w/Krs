@@ -1,7 +1,7 @@
 package com.instrumentalist.krs.hacks.features.player;
 
 import com.instrumentalist.krs.events.features.ReceivedPacketEvent;
-import com.instrumentalist.mixin.injector.ClientLevelPredictionAccessor;
+import com.instrumentalist.mixin.injector.ClientLevelAccessor;
 import net.minecraft.network.protocol.game.ClientboundBlockChangedAckPacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetContentPacket;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
@@ -1045,7 +1045,7 @@ public class Scaffold extends Module {
         if (player == null || level == null || player.getAbilities().instabuild)
             return;
 
-        int sequence = ((ClientLevelPredictionAccessor) level).krs$getBlockStatePredictionHandler().currentSequence();
+        int sequence = ((ClientLevelAccessor) level).krs$getBlockStatePredictionHandler().currentSequence();
         pendingPlacements.addLast(new PendingPlacement(sequence, slot, System.currentTimeMillis()));
     }
 

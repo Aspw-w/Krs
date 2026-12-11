@@ -122,6 +122,7 @@ public class NanoVGClickGuiScreen extends Screen {
     private final Map<String, Float> animations = new HashMap<>();
     private final Consumer<NVGU> nanoVgRenderer = this::render;
     private final Screen returnScreen;
+    private boolean backgroundRemovalDeferred;
 
     private ConfigTab selectedConfigTab = ConfigTab.MODULE;
     private String searchQuery = "";
@@ -615,6 +616,21 @@ public class NanoVGClickGuiScreen extends Screen {
         syncTextInput();
         resetHoverCursor();
         super.removed();
+    }
+
+    public void releaseBackground(Screen next) {
+        if (!backgroundRemovalDeferred)
+            return;
+        backgroundRemovalDeferred = false;
+        if (next != returnScreen)
+            returnScreen.removed();
+    }
+
+    public boolean deferBackgroundRemoval(Screen screen) {
+        if (screen == null || screen != getBackgroundScreen())
+            return false;
+        backgroundRemovalDeferred = true;
+        return true;
     }
 
     @Override

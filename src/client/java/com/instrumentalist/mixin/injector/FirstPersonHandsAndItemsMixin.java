@@ -32,7 +32,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * First person held item state. Split out of {@code ItemInHandRenderer} in 26.3; the rendering half lives in
- * {@link HeldItemRendererMixin}.
+ * {@link FirstPersonHandsAndItemsRendererMixin}.
  */
 @Mixin(FirstPersonHandsAndItems.class)
 public abstract class FirstPersonHandsAndItemsMixin implements ILegacyHeldItems {

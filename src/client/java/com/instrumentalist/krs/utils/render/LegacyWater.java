@@ -1,6 +1,6 @@
 package com.instrumentalist.krs.utils.render;
 
-import com.instrumentalist.mixin.injector.SpriteAnimationStateAccessor;
+import com.instrumentalist.mixin.injector.AnimationStateAccessor;
 import com.instrumentalist.mixin.injector.SpriteContentsAccessor;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -131,7 +131,7 @@ public final class LegacyWater {
     }
 
     private static void reupload(SpriteContents contents, SpriteContents.AnimationState state, NativeImage original, boolean active) {
-        SpriteAnimationStateAccessor animation = (SpriteAnimationStateAccessor) (Object) state;
+        AnimationStateAccessor animation = (AnimationStateAccessor) (Object) state;
         for (GpuTextureView view : animation.krs$getFrameTexturesByIndex().values())
             if (view.isClosed() || view.texture().isClosed()) return;
 

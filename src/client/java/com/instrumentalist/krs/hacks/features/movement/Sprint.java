@@ -7,7 +7,7 @@ import com.instrumentalist.krs.hacks.Module;
 import com.instrumentalist.krs.hacks.ModuleCategory;
 import com.instrumentalist.krs.hacks.ModuleManager;
 import com.instrumentalist.krs.hacks.features.player.Scaffold;
-import com.instrumentalist.mixin.injector.LocalPlayerSprintAccessor;
+import com.instrumentalist.mixin.injector.LocalPlayerAccessor;
 import com.instrumentalist.krs.utils.move.MovementUtil;
 import com.instrumentalist.krs.utils.packet.PacketUtil;
 import com.instrumentalist.krs.utils.value.BooleanValue;
@@ -165,7 +165,7 @@ public class Sprint extends Module {
         if (player == null || input == null)
             return false;
 
-        LocalPlayerSprintAccessor sprintAccessor = (LocalPlayerSprintAccessor) player;
+        LocalPlayerAccessor sprintAccessor = (LocalPlayerAccessor) player;
         boolean noSlowActive = NoSlow.noSlowHook();
 
         if (player.isSprinting()

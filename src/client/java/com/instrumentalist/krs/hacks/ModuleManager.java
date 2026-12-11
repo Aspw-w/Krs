@@ -81,7 +81,7 @@ public class ModuleManager implements EventListener {
                 new AutoBypass(), new PingDisabler(), new QuickMacro(), new WTap(), new PianoProGamer(), new SafeWalk(), new AutoWalk(),
                 new MiddleClick(), new SpeedEffectFix(), new NoBlockEffects(), new FastFall(), new Spider(), new VisualSpoofer(), new PacketMine(),
                 new TrueSight(), new AutoTool(), new HUDHider(), new LegacyRenderer(), new RewoundHider(), new FastUse(), new WeaponExploit(),
-                new AutoHeal(), new AntiEffects(), new FastPlace(), new Automation(), new ClientSpoofer(), new Portal(), new Teleportation()
+                new AutoHeal(), new AntiEffects(), new FastPlace(), new Automation(), new ClientSpoofer(), new Portal(), new Teleportation(), new NoLoadingDelay()
         ));
 
         devModules.addAll(List.of(
