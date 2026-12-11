@@ -1,5 +1,7 @@
 package com.instrumentalist.krs.hacks.features.combat;
 
+import com.instrumentalist.krs.hacks.features.exploit.Teleportation;
+
 
 
 import java.util.ArrayDeque;
@@ -71,7 +73,6 @@ public class KillAura extends Module {
     private static final int RANDOM_TP_ATTEMPTS = 32;
     private static final int[] RANDOM_TP_VERTICAL_OFFSETS = {0, 1, -1, 2, -2};
     private static final double RANDOM_TP_COLLISION_MARGIN = 0.05D;
-    private static final int WURST_TP_MAX_WAYPOINTS = 2;
     private static final double WURST_TP_MAX_SEGMENT = 8.0D;
     private static final double WURST_TP_SWEEP_STEP = 0.25D;
     private static final double WURST_TP_REACH_RADIUS_MARGIN = 0.5D;
@@ -350,13 +351,20 @@ public class KillAura extends Module {
     );
 
     @Setting
+    private final BooleanValue adaptiveTpTicks = new BooleanValue(
+            "Adaptive TP Ticks",
+            true,
+            () -> tpReach.get() || randomTp.get()
+    );
+
+    @Setting
     private final IntValue tpTicks = new IntValue(
             "TP Ticks",
             0,
             0,
             60,
             "tick",
-            () -> usesPacketTpReach() || usesPacketRandomTp()
+            () -> (tpReach.get() || randomTp.get()) && !adaptiveTpTicks.get()
     );
 
     @Setting
@@ -417,7 +425,9 @@ public class KillAura extends Module {
     private int targetCandidatePoolCursor;
     private PendingTeleportSequence pendingTeleportSequence;
     private boolean sendingTeleportSequencePacket;
-    private Vec3 wurstVisualFrom;
+    private ArrayList<Vec3> wurstRoute;
+    private Entity wurstRouteTarget;
+    private int wurstRouteTicksLeft;
     private static final int SHIELD_BREAK_RETRY_TICKS = 10;
     private int lastShieldBreakTargetId = -1;
     private final KillAuraProjectiles projectileAttacker = new KillAuraProjectiles();
@@ -501,17 +511,23 @@ public class KillAura extends Module {
         private final boolean horizontalCollision;
         private Vec3 lastSentPosition;
         private Entity pathTarget;
+        private ArrayList<Vec3> returnPath;
+        private int returnPathIndex;
+        private final int packetsPerTick;
         private int nextStep;
         private int sentMovePackets;
+        private int tickStartPackets;
         private int elapsedTicks;
 
         private PendingTeleportSequence(ArrayList<TeleportStep> steps, int totalMovePackets, int totalTicks,
+                                        int packetsPerTick,
                                         String swingMode, String autoBlockMode, float yaw, float pitch,
                                         Entity blockTarget, boolean canAutoBlock, boolean onGround,
                                         boolean horizontalCollision, Vec3 lastSentPosition) {
             this.steps = steps;
             this.totalMovePackets = totalMovePackets;
             this.totalTicks = totalTicks;
+            this.packetsPerTick = packetsPerTick;
             this.swingMode = swingMode;
             this.autoBlockMode = autoBlockMode;
             this.yaw = yaw;
@@ -597,13 +613,6 @@ public class KillAura extends Module {
     public void onMotion(MotionEvent event) {
         if (event.post)
             return;
-        Vec3 visualFrom = wurstVisualFrom;
-        wurstVisualFrom = null;
-        if (visualFrom != null && mc.player != null) {
-            mc.player.xo = visualFrom.x;
-            mc.player.yo = visualFrom.y;
-            mc.player.zo = visualFrom.z;
-        }
         String mode = autoBlockMode.get().toLowerCase(Locale.ROOT);
         if (!TimedBlockHandler.usesMotion(mode))
             return;
@@ -722,7 +731,12 @@ public class KillAura extends Module {
         TargetStrafe.tickPrediction();
 
         boolean wurstTeleported = false;
-        if (!spreadingTeleport) {
+        if (wurstRoute != null && (wurstRouteTarget != closestEntity || spreadingTeleport
+                || !usesWurstRandomTp() && !usesWurstTpReach()))
+            clearWurstRoute();
+        if (wurstRoute != null) {
+            wurstTeleported = advanceWurstRoute();
+        } else if (!spreadingTeleport) {
             if (usesWurstRandomTp())
                 wurstTeleported = wurstTeleport(resolveRandomTeleport(mc.player.position(), closestEntity, true));
             if (!wurstTeleported && usesWurstTpReach())
@@ -1850,10 +1864,9 @@ public class KillAura extends Module {
     private boolean startSpreadTeleportSequence(List<Entity> attackTargets, double baseAttackReachSquared,
                                                 String autoBlockMode, float yaw, float pitch,
                                                 Entity blockTarget, boolean canAutoBlock) {
-        int spreadTicks = Math.clamp(tpTicks.get(), 0, 60);
-        if (spreadTicks == 0 || attackTargets.isEmpty() || usesWurstRandomTp() || !usesPacketRandomTp() && !usesPacketTpReach())
+        boolean adaptive = adaptiveTpTicks.get();
+        if (!adaptive && Math.clamp(tpTicks.get(), 0, 60) == 0 || attackTargets.isEmpty() || usesWurstRandomTp() || !usesPacketRandomTp() && !usesPacketTpReach())
             return false;
-        int totalTicks = spreadTicks + 1;
 
         boolean returnAfterAttack = tpBack.get();
         ArrayList<TeleportStep> steps = new ArrayList<>();
@@ -1900,6 +1913,9 @@ public class KillAura extends Module {
         if (totalMovePackets == 0)
             return false;
 
+        int packetsPerTick = adaptive ? 1 : 0;
+        int totalTicks = adaptive ? Integer.MAX_VALUE : Math.clamp(tpTicks.get(), 0, 60) + 1;
+
         if (wasBlinking)
             BlinkUtil.INSTANCE.sync(true, true);
 
@@ -1907,6 +1923,7 @@ public class KillAura extends Module {
                 steps,
                 totalMovePackets,
                 totalTicks,
+                packetsPerTick,
                 currentSwingOrder(),
                 autoBlockMode,
                 yaw,
@@ -1927,29 +1944,24 @@ public class KillAura extends Module {
             return;
 
         sequence.elapsedTicks = Math.min(sequence.elapsedTicks + 1, sequence.totalTicks);
-        int totalMovePackets = Math.max(sequence.totalMovePackets, sequence.sentMovePackets);
-        int movePacketTarget = (int) ((long) totalMovePackets
-                * sequence.elapsedTicks / sequence.totalTicks);
+        sequence.tickStartPackets = sequence.sentMovePackets;
+        int movePacketTarget = movePacketTarget(sequence);
 
         while (sequence.nextStep < sequence.steps.size()) {
             TeleportStep step = sequence.steps.get(sequence.nextStep);
             if (step instanceof TeleportGoStep goStep) {
                 expandGoStep(sequence, goStep);
-                totalMovePackets = Math.max(sequence.totalMovePackets, sequence.sentMovePackets);
-                movePacketTarget = (int) ((long) totalMovePackets
-                        * sequence.elapsedTicks / sequence.totalTicks);
+                movePacketTarget = movePacketTarget(sequence);
                 continue;
             }
             if (step instanceof TeleportReturnStep) {
                 if (!advanceLiveReturn(sequence, movePacketTarget))
                     break;
-                totalMovePackets = Math.max(sequence.totalMovePackets, sequence.sentMovePackets);
-                movePacketTarget = (int) ((long) totalMovePackets
-                        * sequence.elapsedTicks / sequence.totalTicks);
+                movePacketTarget = movePacketTarget(sequence);
                 continue;
             }
             if (step instanceof TeleportMoveStep moveStep) {
-                if (sequence.sentMovePackets >= movePacketTarget && sequence.elapsedTicks < sequence.totalTicks)
+                if (sequence.sentMovePackets >= movePacketTarget && !isLastSequenceTick(sequence))
                     break;
 
                 sendTeleportMovePacket(moveStep.position(), sequence.onGround, sequence.horizontalCollision);
@@ -1982,6 +1994,18 @@ public class KillAura extends Module {
                 sequence.blockTarget,
                 sequence.canAutoBlock
         );
+    }
+
+    private static int movePacketTarget(PendingTeleportSequence sequence) {
+        if (sequence.packetsPerTick > 0)
+            return sequence.tickStartPackets + sequence.packetsPerTick;
+
+        int totalMovePackets = Math.max(sequence.totalMovePackets, sequence.sentMovePackets);
+        return (int) ((long) totalMovePackets * sequence.elapsedTicks / sequence.totalTicks);
+    }
+
+    private static boolean isLastSequenceTick(PendingTeleportSequence sequence) {
+        return sequence.packetsPerTick <= 0 && sequence.elapsedTicks >= sequence.totalTicks;
     }
 
     private void cancelPendingTeleportSequence() {
@@ -2035,29 +2059,40 @@ public class KillAura extends Module {
 
     private boolean advanceLiveReturn(PendingTeleportSequence sequence, int movePacketTarget) {
         Vec3 current = mc.player.position();
-        boolean lastTick = sequence.elapsedTicks >= sequence.totalTicks;
+        boolean lastTick = isLastSequenceTick(sequence);
 
-        if (isSameExactPosition(sequence.lastSentPosition, current)) {
-            finishLiveReturn(sequence);
-            return true;
+        if (sequence.returnPath == null) {
+            if (isSameExactPosition(sequence.lastSentPosition, current)) {
+                finishLiveReturn(sequence);
+                return true;
+            }
+
+            ArrayList<Vec3> path = new ArrayList<>();
+            Vec3 previous = sequence.lastSentPosition;
+            for (Vec3 position : resolveReturnPath(sequence.lastSentPosition, current)) {
+                if (position == null || isSameExactPosition(previous, position))
+                    continue;
+                path.add(position);
+                previous = position;
+            }
+            if (path.isEmpty()) {
+                finishLiveReturn(sequence);
+                return true;
+            }
+
+            sequence.returnPath = path;
+            sequence.returnPathIndex = 0;
+
+            if (tpLines.get())
+                PathLines.show(this, sequence.pathTarget != null ? sequence.pathTarget : this, sequence.lastSentPosition, path, RenderColors.KILL_AURA_TELEPORT);
         }
 
-        if (!lastTick && sequence.sentMovePackets >= movePacketTarget)
-            return false;
-
-        ArrayList<Vec3> path = resolveReturnPath(sequence.lastSentPosition, current);
-        if (path.isEmpty()) {
-            finishLiveReturn(sequence);
-            return true;
-        }
-
-        if (tpLines.get())
-            PathLines.show(this, sequence.pathTarget != null ? sequence.pathTarget : this, sequence.lastSentPosition, path, RenderColors.KILL_AURA_TELEPORT);
-
-        for (Vec3 position : path) {
+        ArrayList<Vec3> path = sequence.returnPath;
+        while (sequence.returnPathIndex < path.size()) {
             if (!lastTick && sequence.sentMovePackets >= movePacketTarget)
-                break;
+                return false;
 
+            Vec3 position = path.get(sequence.returnPathIndex++);
             sendTeleportMovePacket(position, sequence.onGround, sequence.horizontalCollision);
             sequence.lastSentPosition = position;
             sequence.sentPositions.add(position);
@@ -2065,7 +2100,7 @@ public class KillAura extends Module {
             sequence.totalMovePackets = Math.max(sequence.totalMovePackets, sequence.sentMovePackets);
         }
 
-        if (lastTick && !isSameExactPosition(sequence.lastSentPosition, current)) {
+        if (!isSameExactPosition(sequence.lastSentPosition, current)) {
             sendTeleportMovePacket(current, sequence.onGround, sequence.horizontalCollision);
             sequence.lastSentPosition = current;
             sequence.sentPositions.add(current);
@@ -2073,15 +2108,13 @@ public class KillAura extends Module {
             sequence.totalMovePackets = Math.max(sequence.totalMovePackets, sequence.sentMovePackets);
         }
 
-        if (lastTick || isSameExactPosition(sequence.lastSentPosition, current)) {
-            finishLiveReturn(sequence);
-            return true;
-        }
-
-        return false;
+        finishLiveReturn(sequence);
+        return true;
     }
 
     private void finishLiveReturn(PendingTeleportSequence sequence) {
+        sequence.returnPath = null;
+        sequence.returnPathIndex = 0;
         sequence.nextStep++;
         sequence.totalMovePackets = sequence.sentMovePackets + remainingPlannedPackets(sequence);
     }
@@ -2251,15 +2284,77 @@ public class KillAura extends Module {
         if (route == null || route.positions().isEmpty())
             return false;
 
+        int spreadTicks = resolveTpSpreadTicks(route.positions().size());
+        if (spreadTicks > 0) {
+            wurstRoute = new ArrayList<>(route.positions());
+            wurstRouteTarget = closestEntity;
+            wurstRouteTicksLeft = spreadTicks + 1;
+            return advanceWurstRoute();
+        }
+
         boolean onGround = mc.player.onGround();
         boolean horizontalCollision = mc.player.horizontalCollision;
         ArrayList<Vec3> hops = route.positions();
         for (int i = 0; i < hops.size() - 1; i++)
             sendTeleportMovePacket(hops.get(i), onGround, horizontalCollision);
 
-        wurstVisualFrom = mc.player.position();
         mc.player.setPos(route.arrivalPosition());
         return true;
+    }
+
+    private int resolveTpSpreadTicks(int pathCount) {
+        return Teleportation.resolveSpreadTicks(adaptiveTpTicks.get(), tpTicks.get(), pathCount);
+    }
+
+    private boolean advanceWurstRoute() {
+        ArrayList<Vec3> route = wurstRoute;
+        if (route == null || route.isEmpty() || wurstRouteTicksLeft <= 0) {
+            clearWurstRoute();
+            return false;
+        }
+
+        Vec3 start = mc.player.position();
+        double remaining = 0.0D;
+        Vec3 previous = start;
+        for (Vec3 point : route) {
+            remaining += previous.distanceTo(point);
+            previous = point;
+        }
+
+        double budget = remaining / wurstRouteTicksLeft;
+        boolean onGround = mc.player.onGround();
+        boolean horizontalCollision = mc.player.horizontalCollision;
+        Vec3 current = start;
+        while (!route.isEmpty()) {
+            Vec3 next = route.getFirst();
+            double distance = current.distanceTo(next);
+            if (distance > budget + 1.0E-6D) {
+                current = current.lerp(next, budget / distance);
+                break;
+            }
+
+            budget -= distance;
+            current = next;
+            route.removeFirst();
+            if (route.isEmpty() || budget <= 1.0E-6D)
+                break;
+            sendTeleportMovePacket(current, onGround, horizontalCollision);
+        }
+
+        if (wurstRoute != null && (--wurstRouteTicksLeft <= 0 || route.isEmpty()))
+            clearWurstRoute();
+
+        if (isSameExactPosition(current, start))
+            return false;
+
+        mc.player.setPos(current);
+        return true;
+    }
+
+    private void clearWurstRoute() {
+        wurstRoute = null;
+        wurstRouteTarget = null;
+        wurstRouteTicksLeft = 0;
     }
 
     private ResolvedTeleportPath resolveWurstReachRoute(Entity target) {
@@ -2276,11 +2371,14 @@ public class KillAura extends Module {
         if (destination == null)
             return null;
 
-        ArrayList<Vec3> hops = buildWurstHops(from, destination, true);
-        if (hops == null || isSameExactPosition(hops.getLast(), from))
+        if (isClearTeleportSegment(from, destination))
+            return new ResolvedTeleportPath(destination, directWurstHop(destination));
+
+        Vec3 step = findWurstPathStep(from, destination);
+        if (step == null)
             return null;
 
-        return new ResolvedTeleportPath(hops.getLast(), hops);
+        return new ResolvedTeleportPath(step, directWurstHop(step));
     }
 
     private Vec3 findWurstReachDestination(Entity target, double attackReach, double attackReachSquared) {
@@ -2311,43 +2409,37 @@ public class KillAura extends Module {
         return null;
     }
 
-    private ArrayList<Vec3> buildWurstHops(Vec3 from, Vec3 to, boolean allowPartial) {
-        ArrayList<Vec3> hops = new ArrayList<>(WURST_TP_MAX_WAYPOINTS + 1);
-        if (isClearTeleportSegment(from, to)) {
-            hops.add(to);
-            return hops;
-        }
+    private static ArrayList<Vec3> directWurstHop(Vec3 to) {
+        ArrayList<Vec3> hops = new ArrayList<>(1);
+        hops.add(to);
+        return hops;
+    }
 
+    private Vec3 findWurstPathStep(Vec3 from, Vec3 to) {
         ArrayList<Vec3> points = MainPathFinder.computePath(from, to);
         if (points == null || points.isEmpty())
             return null;
 
-        Vec3 current = from;
-        int nextIndex = 0;
-        while (hops.size() <= WURST_TP_MAX_WAYPOINTS) {
-            if (!hops.isEmpty() && isClearTeleportSegment(current, to)) {
-                hops.add(to);
-                return hops;
-            }
+        Vec3 firstStep = null;
+        for (Vec3 point : points) {
+            if (point == null || isSameExactPosition(from, point)
+                    || !Double.isFinite(point.x) || !Double.isFinite(point.y) || !Double.isFinite(point.z))
+                continue;
+            firstStep = point;
+            break;
+        }
+        if (firstStep == null)
+            return null;
 
-            int reached = -1;
-            for (int i = points.size() - 1; i >= nextIndex; i--) {
-                if (isClearTeleportSegment(current, points.get(i))) {
-                    reached = i;
-                    break;
-                }
-            }
-            if (reached == -1)
+        for (int i = points.size() - 1; i >= 0; i--) {
+            Vec3 point = points.get(i);
+            if (point == firstStep)
                 break;
-
-            current = points.get(reached);
-            hops.add(current);
-            nextIndex = reached + 1;
+            if (point != null && !isSameExactPosition(from, point) && isClearTeleportSegment(from, point))
+                return point;
         }
 
-        if (!hops.isEmpty() && isSameExactPosition(hops.getLast(), to))
-            return hops;
-        return allowPartial && !hops.isEmpty() ? hops : null;
+        return firstStep;
     }
 
     private boolean isClearTeleportSegment(Vec3 from, Vec3 to) {
@@ -2408,11 +2500,10 @@ public class KillAura extends Module {
                     continue;
 
                 if (wurst) {
-                    if (from.distanceToSqr(candidate) > square(WURST_TP_MAX_SEGMENT * (WURST_TP_MAX_WAYPOINTS + 1)))
+                    if (from.distanceToSqr(candidate) > square(WURST_TP_MAX_SEGMENT))
                         continue;
-                    ArrayList<Vec3> hops = buildWurstHops(from, candidate, false);
-                    if (hops != null)
-                        return new ResolvedTeleportPath(candidate, hops);
+                    if (isClearTeleportSegment(from, candidate))
+                        return new ResolvedTeleportPath(candidate, directWurstHop(candidate));
                     continue;
                 }
 
@@ -2628,7 +2719,7 @@ public class KillAura extends Module {
     }
 
     private void reset() {
-        wurstVisualFrom = null;
+        clearWurstRoute();
         cancelPendingTeleportSequence();
 
         if (closestEntity != null)
