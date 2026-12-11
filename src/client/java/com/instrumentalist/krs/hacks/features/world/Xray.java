@@ -12,6 +12,7 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 import com.instrumentalist.krs.utils.input.Keys;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -89,6 +90,18 @@ public class Xray extends Module {
 
     public static boolean shouldFullBright(BlockState blockState, BlockPos pos, BlockGetter level) {
         return enabled && blockState != null && isVisible(blockState, pos, level);
+    }
+
+    public static boolean revealsFluidFace(FluidState fluid, BlockPos fluidPos, BlockState neighbor, BlockPos neighborPos, BlockGetter level) {
+        if (!enabled || fluid == null || fluid.isEmpty() || neighbor == null)
+            return false;
+        BlockState fluidBlock = fluid.createLegacyBlock();
+        FluidState neighborFluid = neighbor.getFluidState();
+        if (!neighborFluid.isEmpty() && neighborFluid.createLegacyBlock().getBlock() == fluidBlock.getBlock())
+            return false;
+        if (!isVisible(fluidBlock, fluidPos, level))
+            return false;
+        return !isVisible(neighbor, neighborPos, level);
     }
 
     public static boolean isVisible(BlockState blockState, BlockPos pos) {

@@ -70,7 +70,8 @@ public abstract class XrayModelBlockRendererMixin {
         if (Xray.shouldFullBright(state, pos, level)) {
             instance.setLightCoords(LightCoordsUtil.FULL_BRIGHT);
             instance.setColor(ARGB.color(ARGB.alpha(instance.getColor()), 255, 255, 255));
-            instance.setBrightness((short) 255);
+            Direction shadeDirection = quad.materialInfo().shadeDirectionOverride();
+            instance.setBrightness((short) ARGB.as8BitChannel(level.cardinalLighting().byFace(shadeDirection != null ? shadeDirection : quad.direction())));
         }
 
         float opacity = krs$currentOpacity.get()[0];

@@ -130,6 +130,7 @@
     "SodiumLevelSliceMixin",
     "SodiumUniformBufferManagerMixin",
     "SodiumFluidRendererMixin",
+    "SodiumXrayFluidRendererMixin",
     "SuggestionsListAccessor",
     "SuggestionsListMixin",
     "SwingStateAccessor",
@@ -145,6 +146,7 @@
     "WingsLayerMixin",
     "WorldMixin",
     "XrayBlockStateBaseMixin",
+    "XrayFluidRendererMixin",
     "XrayModelBlockRendererMixin",
     "EntityRenderStateMixin"
   ],
