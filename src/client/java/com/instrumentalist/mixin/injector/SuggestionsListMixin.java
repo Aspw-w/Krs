@@ -92,7 +92,7 @@ public abstract class SuggestionsListMixin {
             if (tooltip != null)
                 graphics.setTooltipForNextFrame(outer.krs$getFont(), ComponentUtils.fromMessage(tooltip), mouseX, mouseY);
         }
-        if (rect.contains(mouseX, mouseY))
+        if (rect.contains(mouseX, mouseY) && !VanillaHudStyle.isSuggestionScrollbarDragging())
             graphics.requestCursor(CursorTypes.POINTING_HAND);
     }
 

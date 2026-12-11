@@ -723,8 +723,15 @@ public class NanoVGClickGuiScreen extends Screen {
         if (settingsPanelModule != null)
             settingsPanelRenderModule = settingsPanelModule;
         settingsDockReveal = settingsPanelReveal();
-        if (settingsDockReveal <= 0f)
+        if (settingsDockReveal <= 0f && settingsPanelRenderModule != null && !isSettingsDockOpen()) {
             settingsPanelRenderModule = null;
+            settingsPanelScroll = 0f;
+            targetSettingsPanelScroll = 0f;
+            settingsPanelScrollVelocity = 0f;
+            maxSettingsPanelScroll = 0f;
+        } else if (settingsDockReveal <= 0f) {
+            settingsPanelRenderModule = null;
+        }
 
         float screenWidth = NanoVGManager.getScaledScreenWidth();
         float screenHeight = NanoVGManager.getScaledScreenHeight();
@@ -2604,10 +2611,7 @@ public class NanoVGClickGuiScreen extends Screen {
         clearInteractionState();
         pendingSettingsPanelModule = null;
         settingsPanelModule = null;
-        settingsPanelScroll = 0f;
-        targetSettingsPanelScroll = 0f;
         settingsPanelScrollVelocity = 0f;
-        maxSettingsPanelScroll = 0f;
         activeSettingsPanelScrollbar = null;
     }
 
@@ -3135,6 +3139,11 @@ public class NanoVGClickGuiScreen extends Screen {
     private CursorType resolveHoverCursor() {
         if (closing)
             return CursorType.DEFAULT;
+
+        if (activeSlider != null)
+            return CursorTypes.RESIZE_EW;
+        if (activeSettingsPanelScrollbar != null || activeConfigScrollbar != null)
+            return CursorTypes.RESIZE_NS;
 
         if (hitRect(settingsPanelScrollbarThumbRect) || hitRect(settingsPanelScrollbarTrackRect))
             return CursorTypes.POINTING_HAND;

@@ -641,7 +641,7 @@ public final class VanillaHudStyle implements IMinecraft {
             boolean hovered = suggestionDragging || suggestionScrollbarContains(mouseX, mouseY);
             suggestionScrollbarHover += ((hovered ? 1f : 0f) - suggestionScrollbarHover) * 0.18f;
             if (hovered)
-                graphics.requestCursor(CursorTypes.POINTING_HAND);
+                graphics.requestCursor(suggestionDragging ? CursorTypes.RESIZE_NS : CursorTypes.POINTING_HAND);
         }
 
         float x = left - 2f;
@@ -691,6 +691,10 @@ public final class VanillaHudStyle implements IMinecraft {
         suggestionDragLines = (thumbY - suggestionTrackY) / travel * suggestionMaxOffset;
         ((SuggestionsListAccessor) list).krs$setOffset(Math.clamp(Math.round(suggestionDragLines), 0, suggestionMaxOffset));
         return true;
+    }
+
+    public static boolean isSuggestionScrollbarDragging() {
+        return suggestionDragging;
     }
 
     public static boolean suggestionScrollbarRelease() {
@@ -1612,7 +1616,7 @@ public final class VanillaHudStyle implements IMinecraft {
         boolean hovered = chatDragging || chatTrackContains(chatMouseX, chatMouseY);
         chatScrollbarHover += ((hovered ? 1f : 0f) - chatScrollbarHover) * 0.18f;
         if (hovered && chatGraphics != null)
-            chatGraphics.requestCursor(CursorTypes.POINTING_HAND);
+            chatGraphics.requestCursor(chatDragging ? CursorTypes.RESIZE_NS : CursorTypes.POINTING_HAND);
     }
 
     private static boolean chatTrackContains(float x, float y) {
@@ -1747,7 +1751,7 @@ public final class VanillaHudStyle implements IMinecraft {
             accessor.krs$setHoveredTextStyle(hovered);
         if (hovered.getClickEvent() != null)
             accessor.krs$setClickableTextStyle(hovered);
-        if (chatCursorOnInsertions && hovered.getInsertion() != null)
+        if (chatCursorOnInsertions && !chatDragging && hovered.getInsertion() != null)
             chatGraphics.requestCursor(CursorTypes.POINTING_HAND);
         return true;
     }
