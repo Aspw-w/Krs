@@ -29,6 +29,7 @@ import com.instrumentalist.krs.utils.nanovg.MaterialIcon;
 import com.instrumentalist.krs.utils.nanovg.NanoVGManager;
 import com.instrumentalist.krs.utils.nanovg.NanoVGTextFormatter;
 import com.instrumentalist.krs.utils.nanovg.NVGFonts;
+import com.instrumentalist.krs.utils.render.CoordinateDisplay;
 import com.instrumentalist.krs.utils.render.NanoVGTheme;
 import com.instrumentalist.krs.utils.render.RenderUtil;
 import com.instrumentalist.krs.utils.render.VanillaHudStyle;
@@ -579,11 +580,22 @@ public class Interface extends Module {
         float x;
         float y;
 
+        final boolean coordinates;
+
         InfoHudEntry(String text, @Nullable String icon) {
+            this(text, icon, NVGFonts.INTER.getWidth(text, HUD_FONT_SIZE), false);
+        }
+
+        InfoHudEntry(String icon, float coordinatesWidth) {
+            this("", icon, coordinatesWidth, true);
+        }
+
+        private InfoHudEntry(String text, @Nullable String icon, float textWidth, boolean coordinates) {
             this.text = text;
             this.icon = icon;
+            this.coordinates = coordinates;
             this.iconWidth = icon != null ? NVGFonts.ICON.getWidth(icon, HUD_FONT_SIZE) + INFO_HUD_ICON_GAP : 0f;
-            this.width = NVGFonts.INTER.getWidth(text, HUD_FONT_SIZE) + iconWidth + 16f;
+            this.width = textWidth + iconWidth + 16f;
             this.height = NVGFonts.INTER.getHeight(HUD_FONT_SIZE) + 8f;
         }
 
@@ -689,9 +701,6 @@ public class Interface extends Module {
         return "(" + minutes + ":" + (seconds < 10 ? "0" : "") + seconds + ")";
     }
 
-    private static String formatPositionText(double x, double y, double z, double netherX, double netherZ, String direction) {
-        return String.format(Locale.ROOT, "%.3f, %.5f, %.3f | %.3f, %.3f (%s)", x, y, z, netherX, netherZ, direction);
-    }
 
     private static float getLeftHudTopY() {
         if (tabGui.get()) {
@@ -905,11 +914,11 @@ public class Interface extends Module {
         boolean inNether = mc.level.dimension() == Level.NETHER;
         double netherX = inNether ? x * 8 : x / 8;
         double netherZ = inNether ? z * 8 : z / 8;
-        String positionText = formatPositionText(x, y, z, netherX, netherZ, debugDirection.getSerializedName().toUpperCase(Locale.ROOT));
+        float positionWidth = CoordinateDisplay.update(x, y, z, netherX, netherZ, debugDirection.getSerializedName().toUpperCase(Locale.ROOT), HUD_FONT_SIZE);
         List<InfoHudEntry> informationEntries = informationEntryBuffer;
         informationEntries.clear();
         informationEntries.add(new InfoHudEntry(getCachedTimeText(), MaterialIcon.CLOCK));
-        informationEntries.add(new InfoHudEntry(positionText, MaterialIcon.CORDS));
+        informationEntries.add(new InfoHudEntry(MaterialIcon.CORDS, positionWidth));
         layoutConnectedInfoHudChips(informationEntries, infoLeftX, baseY + informationEntries.get(0).height);
 
         Map<Holder<MobEffect>, MobEffectInstance> activeEffects = mc.player.getActiveEffectsMap();
@@ -1076,6 +1085,10 @@ public class Interface extends Module {
     private static void renderInfoHudChipText(InfoHudEntry entry) {
         if (entry.icon != null)
             NVGFonts.ICON.drawText(entry.icon, entry.x + 8f, entry.y + 3f, HUD_FONT_SIZE, NanoVGTheme.ACCENT, Alignment.LEFT_TOP, true);
+        if (entry.coordinates) {
+            CoordinateDisplay.render(entry.x + 8f + entry.iconWidth, entry.y + 4f);
+            return;
+        }
         NVGFonts.INTER.drawText(entry.text, entry.x + 8f + entry.iconWidth, entry.y + 4f, HUD_FONT_SIZE, NanoVGTheme.ACCENT, Alignment.LEFT_TOP, true);
     }
 
