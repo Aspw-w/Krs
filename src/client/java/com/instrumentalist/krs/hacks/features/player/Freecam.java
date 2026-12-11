@@ -12,6 +12,7 @@ import com.instrumentalist.krs.utils.input.Keys;
 import com.instrumentalist.krs.utils.move.InputUtil;
 import com.instrumentalist.krs.utils.value.BooleanValue;
 import com.instrumentalist.krs.utils.value.IntValue;
+import com.instrumentalist.krs.utils.GuiInputBlocker;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.KeyMapping;
@@ -69,6 +70,8 @@ public class Freecam extends Module {
     private static final BooleanValue noClip = new BooleanValue("No Clip", true);
 
     private static boolean canFly = false;
+    private static boolean readingCameraKeys = false;
+    private static boolean wasBlockingInput = false;
     private static Vec3 camPos = Vec3.ZERO;
     private static Vec3 prevCamPos = Vec3.ZERO;
     private static float camYaw = 0f;
@@ -114,6 +117,8 @@ public class Freecam extends Module {
         camYaw = player.getYRot();
         camPitch = player.getXRot();
         keepSneak = mc.options.keyShift.isDown();
+        GuiInputBlocker.releaseMovementKeys();
+        wasBlockingInput = true;
         canFly = true;
         changingSpeed = false;
         resetPlayerList();
@@ -127,6 +132,8 @@ public class Freecam extends Module {
     @Override
     public void onDisable() {
         canFly = false;
+        if (mc.gui.screen() == null)
+            KeyMapping.setAll();
         changingSpeed = false;
         resetPlayerList();
         rightHeld = false;
@@ -159,6 +166,15 @@ public class Freecam extends Module {
     public void onUpdate(UpdateEvent event) {
         LocalPlayer player = mc.player;
         if (player == null || !canFly) return;
+
+        boolean blockingInput = blocksPlayerInput();
+        if (blockingInput != wasBlockingInput) {
+            if (blockingInput)
+                GuiInputBlocker.releaseMovementKeys();
+            else if (mc.gui.screen() == null)
+                KeyMapping.setAll();
+            wasBlockingInput = blockingInput;
+        }
 
         if (isAimingPlayer())
             aimPlayerAtCameraTarget(player);
@@ -580,7 +596,34 @@ public class Freecam extends Module {
     }
 
     private boolean isKeyDown(KeyMapping key) {
-        return InputConstants.isKeyDown(InputConstants.getKey(key.saveString()).getValue());
+        readingCameraKeys = true;
+        try {
+            return InputConstants.isKeyDown(InputConstants.getKey(key.saveString()).getValue());
+        } finally {
+            readingCameraKeys = false;
+        }
+    }
+
+    public static boolean hidesMovementKey(int keyCode) {
+        return canFly && !readingCameraKeys && blocksPlayerInput() && GuiInputBlocker.isMovementKey(keyCode);
+    }
+
+    public static boolean blocksMovementKeyPress(InputConstants.Key key) {
+        return canFly && key != null && blocksPlayerInput() && GuiInputBlocker.isMovementKey(key.getValue());
+    }
+
+    public static void applyModuleInput(ClientInput input) {
+        if (input == null)
+            return;
+        InputUtil.applyInput(input, new Input(
+                mc.options.keyUp.isDown(),
+                mc.options.keyDown.isDown(),
+                mc.options.keyLeft.isDown(),
+                mc.options.keyRight.isDown(),
+                mc.options.keyJump.isDown(),
+                mc.options.keyShift.isDown(),
+                mc.options.keySprint.isDown()
+        ));
     }
 
     public static boolean isHotbarActive() {

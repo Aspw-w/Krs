@@ -101,7 +101,7 @@ public final class GuiInputBlocker implements IMinecraft {
         release(options.keySprint);
     }
 
-    private static boolean isMovementKey(int keyCode) {
+    public static boolean isMovementKey(int keyCode) {
         Options options = mc.options;
         return options != null
                 && (matches(options.keyUp, keyCode)

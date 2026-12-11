@@ -44,6 +44,7 @@
     "EntityRendererMixin",
     "FireworkRocketEntityMixin",
     "FogRendererMixin",
+    "FreecamKeyMappingMixin",
     "FrontendCommandEncoderMixin",
     "FirstPersonHandsAndItemsMixin",
     "GameRendererMixin",

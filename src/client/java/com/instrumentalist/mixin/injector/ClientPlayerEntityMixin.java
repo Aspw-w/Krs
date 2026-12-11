@@ -152,6 +152,7 @@ public abstract class ClientPlayerEntityMixin extends Player {
 
         krs$sendChangesRealInput = this.input;
         this.input = new ClientInput();
+        Freecam.applyModuleInput(this.input);
         Navigator.applyInput(this.input);
         Freecam.applyKeptInput(this.input);
     }
@@ -178,7 +179,7 @@ public abstract class ClientPlayerEntityMixin extends Player {
     @Inject(method = "aiStep", at = @At("HEAD"))
     private void freecamStopInput(CallbackInfo ci) {
         if (Freecam.blocksPlayerInput()) {
-            InputUtil.stop(this.input);
+            Freecam.applyModuleInput(this.input);
             Navigator.applyInput(this.input);
             Freecam.applyKeptInput(this.input);
         }
@@ -188,7 +189,7 @@ public abstract class ClientPlayerEntityMixin extends Player {
     private boolean freecamShiftKeyHook(boolean original) {
         if (Freecam.keepsSneak())
             return true;
-        return original && (Navigator.isControlling() || !Freecam.blocksPlayerInput());
+        return original && (Navigator.isControlling() || !Freecam.blocksPlayerInput() || this.minecraft.options.keyShift.isDown());
     }
 
     @Inject(method = "raycastHitResult(FLnet/minecraft/world/entity/Entity;)Lnet/minecraft/world/phys/HitResult;", at = @At("HEAD"), cancellable = true)
@@ -219,6 +220,7 @@ public abstract class ClientPlayerEntityMixin extends Player {
         krs$freecamRealInput = this.input;
         this.input.tick();
         this.input = new ClientInput();
+        Freecam.applyModuleInput(this.input);
         Navigator.applyInput(this.input);
         Freecam.applyKeptInput(this.input);
     }
