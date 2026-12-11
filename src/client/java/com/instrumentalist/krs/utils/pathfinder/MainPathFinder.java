@@ -11,14 +11,16 @@ import net.minecraft.world.level.block.BushBlock;
 import net.minecraft.world.level.block.CeilingHangingSignBlock;
 import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.WallHangingSignBlock;
+import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Locale;
 
 public class MainPathFinder implements IMinecraft {
-    private static final double NODE_OFFSET = 0.6;
-    private static final double SWEEP_STEP = 0.125;
+    private static final double BOX_EPSILON = 1.0E-7D;
+    private static final int MAX_SCAN_NODES = 32;
     private static final int MAX_DASH_DISTANCE_SQUARED = 5 * 5;
 
     private final ArrayList<Vec3> path = new ArrayList<>();
@@ -58,19 +60,144 @@ public class MainPathFinder implements IMinecraft {
         if (mc.player == null || mc.level == null || !isFinite(from) || !isFinite(to))
             return false;
 
-        AABB baseBox = mc.player.getBoundingBox().move(
-                -mc.player.getX(),
-                -mc.player.getY(),
-                -mc.player.getZ()
-        ).deflate(1.0E-7D);
-        int steps = Math.max(1, Mth.ceil(from.distanceTo(to) / SWEEP_STEP));
-        for (int step = 1; step <= steps; step++) {
-            Vec3 position = from.lerp(to, (double) step / steps);
-            if (!mc.level.noCollision(mc.player, baseBox.move(position)))
+        final AABB startBox = standingBox(from);
+        if (startBox == null || !mc.level.getWorldBorder().isWithinBounds(startBox.move(to.subtract(from))))
+            return false;
+
+        final double dx = to.x - from.x;
+        final double dy = to.y - from.y;
+        final double dz = to.z - from.z;
+
+        if (!sweepClear(startBox, dx, dy, dz))
+            return false;
+
+        int movingAxes = 0;
+        if (dx != 0.0) movingAxes++;
+        if (dy != 0.0) movingAxes++;
+        if (dz != 0.0) movingAxes++;
+        if (movingAxes <= 1)
+            return true;
+
+        AABB box = startBox;
+        if (dy != 0.0) {
+            if (!sweepClear(box, 0.0, dy, 0.0))
                 return false;
+            box = box.move(0.0, dy, 0.0);
+        }
+
+        if (Math.abs(dx) < Math.abs(dz)) {
+            if (dz != 0.0) {
+                if (!sweepClear(box, 0.0, 0.0, dz))
+                    return false;
+                box = box.move(0.0, 0.0, dz);
+            }
+            return dx == 0.0 || sweepClear(box, dx, 0.0, 0.0);
+        }
+
+        if (dx != 0.0) {
+            if (!sweepClear(box, dx, 0.0, 0.0))
+                return false;
+            box = box.move(dx, 0.0, 0.0);
+        }
+        return dz == 0.0 || sweepClear(box, 0.0, 0.0, dz);
+    }
+
+    private static boolean sweepClear(final AABB startBox, final double dx, final double dy, final double dz) {
+        final AABB endBox = startBox.move(dx, dy, dz);
+        final AABB swept = startBox.minmax(endBox);
+        final int minX = Mth.floor(swept.minX);
+        final int maxX = Mth.floor(swept.maxX);
+        final int minY = Mth.floor(swept.minY) - 1;
+        final int maxY = Mth.floor(swept.maxY);
+        final int minZ = Mth.floor(swept.minZ);
+        final int maxZ = Mth.floor(swept.maxZ);
+
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                for (int y = minY; y <= maxY; y++) {
+                    for (AABB solid : PathFinder.collisionBoxes(x, y, z)) {
+                        if (!solid.intersects(swept))
+                            continue;
+
+                        if (startBox.intersects(solid)) {
+                            if (endBox.intersects(solid))
+                                return false;
+                            continue;
+                        }
+
+                        if (sweepHits(startBox, dx, dy, dz, solid))
+                            return false;
+                    }
+                }
+            }
         }
 
         return true;
+    }
+
+    public static AABB standingBox(final Vec3 feet) {
+        if (mc.player == null)
+            return null;
+
+        final EntityDimensions dimensions = mc.player.getDimensions(Pose.STANDING);
+        final double halfWidth = dimensions.width() / 2.0 - BOX_EPSILON;
+        final double height = dimensions.height() - BOX_EPSILON * 2.0;
+        return new AABB(feet.x - halfWidth, feet.y + BOX_EPSILON, feet.z - halfWidth,
+                feet.x + halfWidth, feet.y + BOX_EPSILON + height, feet.z + halfWidth);
+    }
+
+    static boolean isConnected(final Vec3 from, final Vec3 to) {
+        return isClearSegment(from, to) || findClearCorner(from, to) != null;
+    }
+
+    private static boolean appendConnection(final ArrayList<Vec3> path, final Vec3 from, final Vec3 to) {
+        if (isClearSegment(from, to)) {
+            path.add(to);
+            return true;
+        }
+
+        final Vec3 corner = findClearCorner(from, to);
+        if (corner == null)
+            return false;
+
+        path.add(corner);
+        path.add(to);
+        return true;
+    }
+
+    private static boolean sweepHits(final AABB box, final double dx, final double dy, final double dz, final AABB solid) {
+        double enter = 0.0;
+        double exit = 1.0;
+
+        if (dx == 0.0) {
+            if (box.minX >= solid.maxX || box.maxX <= solid.minX) return false;
+        } else {
+            final double a = (solid.minX - box.maxX) / dx;
+            final double b = (solid.maxX - box.minX) / dx;
+            enter = Math.max(enter, Math.min(a, b));
+            exit = Math.min(exit, Math.max(a, b));
+            if (enter >= exit) return false;
+        }
+
+        if (dy == 0.0) {
+            if (box.minY >= solid.maxY || box.maxY <= solid.minY) return false;
+        } else {
+            final double a = (solid.minY - box.maxY) / dy;
+            final double b = (solid.maxY - box.minY) / dy;
+            enter = Math.max(enter, Math.min(a, b));
+            exit = Math.min(exit, Math.max(a, b));
+            if (enter >= exit) return false;
+        }
+
+        if (dz == 0.0) {
+            return box.minZ < solid.maxZ && box.maxZ > solid.minZ;
+        }
+
+        final double a = (solid.minZ - box.maxZ) / dz;
+        final double b = (solid.maxZ - box.minZ) / dz;
+        enter = Math.max(enter, Math.min(a, b));
+        exit = Math.min(exit, Math.max(a, b));
+        return enter < exit;
     }
 
     private static ArrayList<Vec3> getVerticalPassThroughPath(final Vec3 from, final Vec3 to) {
@@ -99,135 +226,102 @@ public class MainPathFinder implements IMinecraft {
         if (!isFinite(topFrom) || !isFinite(to) || mc.level == null)
             return new ArrayList<>();
 
-        PathFinder.beginCache();
-        try {
-            switch (com.instrumentalist.krs.hacks.features.exploit.PathFinder.mode.get().toLowerCase(Locale.ROOT)) {
-                case "reconstruct":
-                    if (com.instrumentalist.krs.hacks.features.exploit.PathFinder.verticalPassThrough.get()) {
-                        final ArrayList<Vec3> verticalPath = getVerticalPassThroughPath(topFrom, to);
-                        if (verticalPath != null) return verticalPath;
-                    }
+        switch (com.instrumentalist.krs.hacks.features.exploit.PathFinder.mode.get().toLowerCase(Locale.ROOT)) {
+            case "reconstruct":
+                if (com.instrumentalist.krs.hacks.features.exploit.PathFinder.verticalPassThrough.get()) {
+                    final ArrayList<Vec3> verticalPath = getVerticalPassThroughPath(topFrom, to);
+                    if (verticalPath != null) return verticalPath;
+                }
 
-                    return computeReconstructPath(topFrom, to);
+                return computeReconstructPath(topFrom, to);
 
-                case "linear":
-                    return LinearPathFinder.INSTANCE.getPaths(new BlockPos((int) Math.floor(topFrom.x), (int) Math.floor(topFrom.y), (int) Math.floor(topFrom.z)), new BlockPos((int) Math.floor(to.x), (int) Math.floor(to.y), (int) Math.floor(to.z)), com.instrumentalist.krs.hacks.features.exploit.PathFinder.linearSteps.get(), 4);
-            }
-
-            return new ArrayList<>();
-        } finally {
-            PathFinder.endCache();
+            case "linear":
+                return LinearPathFinder.INSTANCE.getPaths(new BlockPos((int) Math.floor(topFrom.x), (int) Math.floor(topFrom.y), (int) Math.floor(topFrom.z)), new BlockPos((int) Math.floor(to.x), (int) Math.floor(to.y), (int) Math.floor(to.z)), com.instrumentalist.krs.hacks.features.exploit.PathFinder.linearSteps.get(), 4);
         }
+
+        return new ArrayList<>();
     }
 
     private static ArrayList<Vec3> computeReconstructPath(final Vec3 topFrom, final Vec3 to) {
+        final ArrayList<Vec3> path = new ArrayList<>();
+        path.add(topFrom);
+
+        if (topFrom.distanceToSqr(to) <= MAX_DASH_DISTANCE_SQUARED && isClearSegment(topFrom, to)) {
+            path.add(to);
+            return path;
+        }
+
         final PathFinder pathfinder = new PathFinder(topFrom, to);
         pathfinder.compute();
 
         final ArrayList<Vec3> nodes = pathfinder.getPath();
-        final ArrayList<Vec3> path = new ArrayList<>();
         if (nodes.isEmpty())
             return path;
 
-        final ArrayList<Integer> dashIndices = selectDashIndices(nodes);
-        int previous = dashIndices.getFirst();
-        Vec3 previousPoint = topFrom;
-        path.add(topFrom);
+        final int last = nodes.size() - 1;
+        Vec3 current = topFrom;
+        int index = 0;
 
-        for (int i = 1; i < dashIndices.size(); i++) {
-            final int next = dashIndices.get(i);
-            if (next <= previous)
-                continue;
-
-            final Vec3 nextPoint = offsetNode(nodes, next);
-            if (isClearSegment(previousPoint, nextPoint)) {
-                path.add(nextPoint);
-                previous = next;
-                previousPoint = nextPoint;
-                continue;
+        while (index < last) {
+            if (current.distanceToSqr(to) <= MAX_DASH_DISTANCE_SQUARED && isClearSegment(current, to)) {
+                path.add(to);
+                return path;
             }
 
-            while (previous < next) {
-                int reached = -1;
-                for (int step = next; step > previous; step--) {
-                    if (isClearSegment(previousPoint, offsetNode(nodes, step))) {
-                        reached = step;
-                        break;
-                    }
+            int reached = -1;
+            for (int candidate = Math.min(last, index + MAX_SCAN_NODES); candidate > index; candidate--) {
+                final Vec3 point = nodes.get(candidate);
+                if (current.distanceToSqr(point) <= MAX_DASH_DISTANCE_SQUARED && isClearSegment(current, point)) {
+                    reached = candidate;
+                    break;
                 }
-
-                if (reached == -1) {
-                    reached = previous + 1;
-                    final Vec3 corner = findClearCorner(previousPoint, offsetNode(nodes, reached));
-                    if (corner == null)
-                        return path;
-                    path.add(corner);
-                }
-
-                previousPoint = offsetNode(nodes, reached);
-                path.add(previousPoint);
-                previous = reached;
             }
+
+            if (reached == -1) {
+                reached = index + 1;
+                if (!appendConnection(path, current, nodes.get(reached)))
+                    return path;
+            } else {
+                path.add(nodes.get(reached));
+            }
+
+            current = nodes.get(reached);
+            index = reached;
         }
+
+        final double remaining = current.distanceToSqr(to);
+        if (remaining > 1.0E-12 && remaining <= MAX_DASH_DISTANCE_SQUARED)
+            appendConnection(path, current, to);
 
         return path;
     }
 
-    private static ArrayList<Integer> selectDashIndices(final ArrayList<Vec3> nodes) {
-        final ArrayList<Integer> indices = new ArrayList<>();
-        final int last = nodes.size() - 1;
-        Vec3 lastDashLoc = null;
+    static Vec3 findClearCorner(final Vec3 from, final Vec3 to) {
+        if (from.y != to.y) {
+            final Vec3 verticalFirst = new Vec3(from.x, to.y, from.z);
+            if (isClearCorner(from, verticalFirst, to))
+                return verticalFirst;
 
-        for (int i = 0; i <= last; i++) {
-            final Vec3 pathElm = nodes.get(i);
-            if (i == 0 || i == last) {
-                if (i > 0)
-                    indices.add(i - 1);
-                indices.add(i);
-                lastDashLoc = pathElm;
-                continue;
-            }
-
-            if (!canDash(lastDashLoc, pathElm)) {
-                indices.add(i - 1);
-                lastDashLoc = nodes.get(i - 1);
-            }
+            final Vec3 horizontalFirst = new Vec3(to.x, from.y, to.z);
+            if (isClearCorner(from, horizontalFirst, to))
+                return horizontalFirst;
         }
 
-        return indices;
-    }
+        if (from.x != to.x && from.z != to.z) {
+            final Vec3 xFirst = new Vec3(to.x, from.y, from.z);
+            if (isClearCorner(from, xFirst, to))
+                return xFirst;
 
-    private static boolean canDash(final Vec3 from, final Vec3 to) {
-        if (to.distanceToSqr(from) > MAX_DASH_DISTANCE_SQUARED)
-            return false;
-
-        for (int x = Math.min((int) from.x, (int) to.x); x <= Math.max((int) from.x, (int) to.x); x++) {
-            for (int y = Math.min((int) from.y, (int) to.y); y <= Math.max((int) from.y, (int) to.y); y++) {
-                for (int z = Math.min((int) from.z, (int) to.z); z <= Math.max((int) from.z, (int) to.z); z++) {
-                    if (!isValid(x, y, z, false))
-                        return false;
-                }
-            }
+            final Vec3 zFirst = new Vec3(from.x, from.y, to.z);
+            if (isClearCorner(from, zFirst, to))
+                return zFirst;
         }
-
-        return true;
-    }
-
-    private static Vec3 findClearCorner(final Vec3 from, final Vec3 to) {
-        final double topY = Math.max(from.y, to.y);
-        final Vec3 riseFirst = new Vec3(from.x, topY, from.z);
-        if (isClearSegment(from, riseFirst) && isClearSegment(riseFirst, to))
-            return riseFirst;
-
-        final Vec3 moveFirst = new Vec3(to.x, topY, to.z);
-        if (isClearSegment(from, moveFirst) && isClearSegment(moveFirst, to))
-            return moveFirst;
 
         return null;
     }
 
-    private static Vec3 offsetNode(final ArrayList<Vec3> nodes, final int index) {
-        return nodes.get(index).add(NODE_OFFSET, 0.0, NODE_OFFSET);
+    private static boolean isClearCorner(final Vec3 from, final Vec3 corner, final Vec3 to) {
+        return isClearSegment(from, corner) && isClearSegment(corner, to);
     }
 
     private static boolean isFinite(Vec3 vec) {

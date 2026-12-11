@@ -16,6 +16,7 @@ import net.minecraft.network.protocol.game.ServerboundAttackPacket;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.client.Minecraft;
 import com.instrumentalist.krs.events.features.MotionEvent;
+import com.instrumentalist.krs.events.features.MoveEvent;
 import com.instrumentalist.krs.events.features.TickEvent;
 import com.instrumentalist.krs.utils.render.RenderColors;
 import com.instrumentalist.krs.Client;
@@ -428,6 +429,7 @@ public class KillAura extends Module {
     private ArrayList<Vec3> wurstRoute;
     private Entity wurstRouteTarget;
     private int wurstRouteTicksLeft;
+    private boolean wurstHoldY;
     private static final int SHIELD_BREAK_RETRY_TICKS = 10;
     private int lastShieldBreakTargetId = -1;
     private final KillAuraProjectiles projectileAttacker = new KillAuraProjectiles();
@@ -621,6 +623,21 @@ public class KillAura extends Module {
     }
 
     @Override
+    public void onMove(MoveEvent event) {
+        if (!wurstHoldY || mc.player == null)
+            return;
+
+        if (closestEntity == null || !usesWurstRandomTp() && !usesWurstTpReach()) {
+            wurstHoldY = false;
+            return;
+        }
+
+        event.y = 0.0D;
+        Vec3 motion = mc.player.getDeltaMovement();
+        mc.player.setDeltaMovement(motion.x, 0.0D, motion.z);
+    }
+
+    @Override
     public void onSendPacket(SendPacketEvent event) {
         if (timedBlock.handleOutgoing(event.packet, autoBlockMode.get().toLowerCase(Locale.ROOT), closestEntity != null)) {
             event.cancel();
@@ -741,6 +758,11 @@ public class KillAura extends Module {
                 wurstTeleported = wurstTeleport(resolveRandomTeleport(mc.player.position(), closestEntity, true));
             if (!wurstTeleported && usesWurstTpReach())
                 wurstTeleported = wurstTeleport(resolveWurstReachRoute(closestEntity));
+        }
+        if (wurstTeleported) {
+            wurstHoldY = true;
+            Vec3 motion = mc.player.getDeltaMovement();
+            mc.player.setDeltaMovement(motion.x, 0.0D, motion.z);
         }
         double closestSquaredDistance = wurstTeleported
                 ? EntityExtension.squaredBoxedDistanceTo(closestEntity, mc.player.getEyePosition())
@@ -2720,6 +2742,7 @@ public class KillAura extends Module {
 
     private void reset() {
         clearWurstRoute();
+        wurstHoldY = false;
         cancelPendingTeleportSequence();
 
         if (closestEntity != null)
