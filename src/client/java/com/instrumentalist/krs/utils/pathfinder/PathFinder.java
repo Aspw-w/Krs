@@ -1,6 +1,8 @@
 package com.instrumentalist.krs.utils.pathfinder;
 
 import com.instrumentalist.krs.utils.IMinecraft;
+import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.AbstractSkullBlock;
@@ -43,6 +45,10 @@ public class PathFinder implements IMinecraft {
     private final Vec3 startVec3Path;
     private final Vec3 endVec3Path;
     private static final CompareHub COMPARE_HUB = new CompareHub();
+    private static final byte NOT_PASSABLE = 1;
+    private static final byte PASSABLE = 2;
+    private static final Long2ByteOpenHashMap passableCache = new Long2ByteOpenHashMap();
+    private static int cacheDepth;
     private final ArrayList<PathHub> pathHubs = new ArrayList<>();
     private final ArrayList<PathHub> expansionBatch = new ArrayList<>(4);
     private final PriorityQueue<PathHub> workingPathHubList = new PriorityQueue<>(COMPARE_HUB);
@@ -66,24 +72,44 @@ public class PathFinder implements IMinecraft {
     public static boolean isValid(final int x, final int y, final int z, final boolean checkGround) {
         if (mc.level == null) return false;
 
-        final BlockPos block1 = new BlockPos(x, y, z);
-        final BlockPos block2 = new BlockPos(x, y + 1, z);
-        final BlockPos block3 = new BlockPos(x, y - 1, z);
-        return !isNotPassable(block1) && !isNotPassable(block2)
-                && (isNotPassable(block3) || !checkGround)
-                && canWalkOn(block3);
+        final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, y, z);
+        if (isNotPassable(pos) || isNotPassable(pos.setY(y + 1)))
+            return false;
+
+        pos.setY(y - 1);
+        return (!checkGround || isNotPassable(pos)) && canWalkOn(pos);
     }
 
-    private static boolean isNotPassable(final BlockPos block) {
-        if (mc.level == null) return true;
-        final Block b = mc.level.getBlockState(block).getBlock();
+    public static void beginCache() {
+        if (cacheDepth++ == 0)
+            passableCache.clear();
+    }
 
-        return b.defaultBlockState().isRedstoneConductor(mc.level, block)
-                || b == Blocks.GLASS
-                || Blocks.STAINED_GLASS.asList().contains(b)
-                || b == Blocks.GLASS_PANE
-                || Blocks.STAINED_GLASS_PANE.asList().contains(b)
-                || b instanceof AbstractSkullBlock
+    public static void endCache() {
+        if (cacheDepth > 0 && --cacheDepth == 0)
+            passableCache.clear();
+    }
+
+    public static boolean isNotPassable(final BlockPos block) {
+        if (mc.level == null) return true;
+        if (cacheDepth == 0)
+            return computeNotPassable(block);
+
+        long key = block.asLong();
+        byte cached = passableCache.get(key);
+        if (cached != 0)
+            return cached == NOT_PASSABLE;
+
+        boolean notPassable = computeNotPassable(block);
+        passableCache.put(key, notPassable ? NOT_PASSABLE : PASSABLE);
+        return notPassable;
+    }
+
+    private static boolean computeNotPassable(final BlockPos block) {
+        final BlockState state = mc.level.getBlockState(block);
+        final Block b = state.getBlock();
+
+        return b instanceof AbstractSkullBlock
                 || b instanceof SnowLayerBlock
                 || b == Blocks.GRASS_BLOCK
                 || b == Blocks.MYCELIUM
@@ -111,7 +137,9 @@ public class PathFinder implements IMinecraft {
                 || b instanceof WebBlock
                 || b instanceof BarrierBlock
                 || b instanceof LadderBlock
-                || b instanceof CarpetBlock;
+                || b instanceof CarpetBlock
+                || b.defaultBlockState().isRedstoneConductor(mc.level, block)
+                || !state.getCollisionShape(mc.level, block).isEmpty();
     }
 
     private static boolean canWalkOn(final BlockPos block) {

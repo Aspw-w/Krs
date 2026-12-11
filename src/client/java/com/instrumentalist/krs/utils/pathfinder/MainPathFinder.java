@@ -2,44 +2,25 @@ package com.instrumentalist.krs.utils.pathfinder;
 
 import com.instrumentalist.krs.utils.IMinecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.world.level.block.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.AbstractSkullBlock;
-import net.minecraft.world.level.block.BarrierBlock;
-import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.BushBlock;
-import net.minecraft.world.level.block.CactusBlock;
-import net.minecraft.world.level.block.CarpetBlock;
 import net.minecraft.world.level.block.CeilingHangingSignBlock;
-import net.minecraft.world.level.block.ChestBlock;
-import net.minecraft.world.level.block.DoorBlock;
-import net.minecraft.world.level.block.EndPortalBlock;
-import net.minecraft.world.level.block.EndPortalFrameBlock;
-import net.minecraft.world.level.block.EnderChestBlock;
-import net.minecraft.world.level.block.FenceBlock;
-import net.minecraft.world.level.block.IronBarsBlock;
-import net.minecraft.world.level.block.LadderBlock;
-import net.minecraft.world.level.block.LeavesBlock;
-import net.minecraft.world.level.block.SkullBlock;
-import net.minecraft.world.level.block.SlabBlock;
-import net.minecraft.world.level.block.SnowLayerBlock;
-import net.minecraft.world.level.block.StainedGlassBlock;
-import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.StandingSignBlock;
-import net.minecraft.world.level.block.TintedGlassBlock;
-import net.minecraft.world.level.block.TrapDoorBlock;
-import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.WallHangingSignBlock;
-import net.minecraft.world.level.block.WebBlock;
-import net.minecraft.world.level.block.piston.PistonBaseBlock;
-import net.minecraft.world.level.block.piston.PistonHeadBlock;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Locale;
 
 public class MainPathFinder implements IMinecraft {
+    private static final double NODE_OFFSET = 0.6;
+    private static final double SWEEP_STEP = 0.125;
+    private static final int MAX_DASH_DISTANCE_SQUARED = 5 * 5;
+
     private final ArrayList<Vec3> path = new ArrayList<>();
 
     public MainPathFinder(final Vec3 startVec3, final Vec3 endVec3) {
@@ -52,62 +33,7 @@ public class MainPathFinder implements IMinecraft {
     }
 
     public static boolean isValid(final int x, final int y, final int z, final boolean checkGround) {
-        if (mc.level == null) return false;
-
-        final BlockPos block1 = new BlockPos(x, y, z);
-        final BlockPos block2 = new BlockPos(x, y + 1, z);
-        final BlockPos block3 = new BlockPos(x, y - 1, z);
-        return !isNotPassable(block1) && !isNotPassable(block2)
-                && (isNotPassable(block3) || !checkGround)
-                && canWalkOn(block3);
-    }
-
-    private static boolean isNotPassable(final BlockPos block) {
-        ClientLevel level = mc.level;
-        if (level == null) return true;
-        Block b = level.getBlockState(block).getBlock();
-
-        return b.defaultBlockState().isRedstoneConductor(level, block)
-                || b == Blocks.GLASS
-                || Blocks.STAINED_GLASS.asList().contains(b)
-                || b == Blocks.GLASS_PANE
-                || Blocks.STAINED_GLASS_PANE.asList().contains(b)
-                || b instanceof AbstractSkullBlock
-                || b instanceof SnowLayerBlock
-                || b == Blocks.GRASS_BLOCK
-                || b == Blocks.MYCELIUM
-                || b == Blocks.PODZOL
-                || b instanceof DoorBlock
-                || b instanceof LeavesBlock
-                || b instanceof SlabBlock
-                || b instanceof StairBlock
-                || b instanceof CactusBlock
-                || b instanceof ChestBlock
-                || b instanceof EnderChestBlock
-                || b instanceof SkullBlock
-                || b instanceof IronBarsBlock
-                || b instanceof FenceBlock
-                || b instanceof WallBlock
-                || b instanceof StainedGlassBlock
-                || b instanceof TintedGlassBlock
-                || b instanceof PistonBaseBlock
-                || b instanceof PistonHeadBlock
-                || b instanceof TrapDoorBlock
-                || b instanceof EndPortalBlock
-                || b instanceof EndPortalFrameBlock
-                || b instanceof BedBlock
-                || b instanceof WebBlock
-                || b instanceof BarrierBlock
-                || b instanceof LadderBlock
-                || b instanceof CarpetBlock;
-    }
-
-    private static boolean canWalkOn(final BlockPos block) {
-        ClientLevel level = mc.level;
-        if (level == null) return false;
-        Block b = level.getBlockState(block).getBlock();
-
-        return !(b instanceof FenceBlock) && !(b instanceof WallBlock);
+        return PathFinder.isValid(x, y, z, checkGround);
     }
 
     public static boolean canPassThrough(final BlockPos pos) {
@@ -126,6 +52,25 @@ public class MainPathFinder implements IMinecraft {
                 || block == Blocks.VINE
                 || block == Blocks.SCAFFOLDING
                 || block == Blocks.WATER;
+    }
+
+    public static boolean isClearSegment(final Vec3 from, final Vec3 to) {
+        if (mc.player == null || mc.level == null || !isFinite(from) || !isFinite(to))
+            return false;
+
+        AABB baseBox = mc.player.getBoundingBox().move(
+                -mc.player.getX(),
+                -mc.player.getY(),
+                -mc.player.getZ()
+        ).deflate(1.0E-7D);
+        int steps = Math.max(1, Mth.ceil(from.distanceTo(to) / SWEEP_STEP));
+        for (int step = 1; step <= steps; step++) {
+            Vec3 position = from.lerp(to, (double) step / steps);
+            if (!mc.level.noCollision(mc.player, baseBox.move(position)))
+                return false;
+        }
+
+        return true;
     }
 
     private static ArrayList<Vec3> getVerticalPassThroughPath(final Vec3 from, final Vec3 to) {
@@ -154,66 +99,135 @@ public class MainPathFinder implements IMinecraft {
         if (!isFinite(topFrom) || !isFinite(to) || mc.level == null)
             return new ArrayList<>();
 
-        switch (com.instrumentalist.krs.hacks.features.exploit.PathFinder.mode.get().toLowerCase(Locale.ROOT)) {
-            case "reconstruct":
-                if (com.instrumentalist.krs.hacks.features.exploit.PathFinder.verticalPassThrough.get()) {
-                    final ArrayList<Vec3> verticalPath = getVerticalPassThroughPath(topFrom, to);
-                    if (verticalPath != null) return verticalPath;
-                }
-
-                final PathFinder pathfinder = new PathFinder(topFrom, to);
-                pathfinder.compute();
-
-                int i = 0;
-                Vec3 lastLoc = null;
-                Vec3 lastDashLoc = null;
-                final ArrayList<Vec3> path = new ArrayList<>();
-                final ArrayList<Vec3> pathFinderPath = pathfinder.getPath();
-
-                for (final Vec3 pathElm : pathFinderPath) {
-                    if (i == 0 || i == pathFinderPath.size() - 1) {
-                        if (lastLoc != null) {
-                            path.add(lastLoc.add(0.6, 0.0, 0.6));
-                        }
-                        path.add(pathElm.add(0.6, 0.0, 0.6));
-                        lastDashLoc = pathElm;
-                    } else {
-                        boolean canContinue = true;
-                        if (pathElm.distanceToSqr(lastDashLoc) > 5 * 5) {
-                            canContinue = false;
-                        } else {
-                            search:
-                            for (int x = Math.min((int) lastDashLoc.x, (int) pathElm.x);
-                                 x <= Math.max((int) lastDashLoc.x, (int) pathElm.x); x++) {
-                                for (int y = Math.min((int) lastDashLoc.y, (int) pathElm.y);
-                                     y <= Math.max((int) lastDashLoc.y, (int) pathElm.y); y++) {
-                                    for (int z = Math.min((int) lastDashLoc.z, (int) pathElm.z);
-                                         z <= Math.max((int) lastDashLoc.z, (int) pathElm.z); z++) {
-                                        if (!isValid(x, y, z, false)) {
-                                            canContinue = false;
-                                            break search;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        if (!canContinue) {
-                            path.add(lastLoc.add(0.6, 0.0, 0.6));
-                            lastDashLoc = lastLoc;
-                        }
+        PathFinder.beginCache();
+        try {
+            switch (com.instrumentalist.krs.hacks.features.exploit.PathFinder.mode.get().toLowerCase(Locale.ROOT)) {
+                case "reconstruct":
+                    if (com.instrumentalist.krs.hacks.features.exploit.PathFinder.verticalPassThrough.get()) {
+                        final ArrayList<Vec3> verticalPath = getVerticalPassThroughPath(topFrom, to);
+                        if (verticalPath != null) return verticalPath;
                     }
-                    lastLoc = pathElm;
-                    i++;
+
+                    return computeReconstructPath(topFrom, to);
+
+                case "linear":
+                    return LinearPathFinder.INSTANCE.getPaths(new BlockPos((int) Math.floor(topFrom.x), (int) Math.floor(topFrom.y), (int) Math.floor(topFrom.z)), new BlockPos((int) Math.floor(to.x), (int) Math.floor(to.y), (int) Math.floor(to.z)), com.instrumentalist.krs.hacks.features.exploit.PathFinder.linearSteps.get(), 4);
+            }
+
+            return new ArrayList<>();
+        } finally {
+            PathFinder.endCache();
+        }
+    }
+
+    private static ArrayList<Vec3> computeReconstructPath(final Vec3 topFrom, final Vec3 to) {
+        final PathFinder pathfinder = new PathFinder(topFrom, to);
+        pathfinder.compute();
+
+        final ArrayList<Vec3> nodes = pathfinder.getPath();
+        final ArrayList<Vec3> path = new ArrayList<>();
+        if (nodes.isEmpty())
+            return path;
+
+        final ArrayList<Integer> dashIndices = selectDashIndices(nodes);
+        int previous = dashIndices.getFirst();
+        Vec3 previousPoint = topFrom;
+        path.add(topFrom);
+
+        for (int i = 1; i < dashIndices.size(); i++) {
+            final int next = dashIndices.get(i);
+            if (next <= previous)
+                continue;
+
+            final Vec3 nextPoint = offsetNode(nodes, next);
+            if (isClearSegment(previousPoint, nextPoint)) {
+                path.add(nextPoint);
+                previous = next;
+                previousPoint = nextPoint;
+                continue;
+            }
+
+            while (previous < next) {
+                int reached = -1;
+                for (int step = next; step > previous; step--) {
+                    if (isClearSegment(previousPoint, offsetNode(nodes, step))) {
+                        reached = step;
+                        break;
+                    }
                 }
 
-                return path;
+                if (reached == -1) {
+                    reached = previous + 1;
+                    final Vec3 corner = findClearCorner(previousPoint, offsetNode(nodes, reached));
+                    if (corner == null)
+                        return path;
+                    path.add(corner);
+                }
 
-            case "linear":
-                return LinearPathFinder.INSTANCE.getPaths(new BlockPos((int) Math.floor(topFrom.x), (int) Math.floor(topFrom.y), (int) Math.floor(topFrom.z)), new BlockPos((int) Math.floor(to.x), (int) Math.floor(to.y), (int) Math.floor(to.z)), com.instrumentalist.krs.hacks.features.exploit.PathFinder.linearSteps.get(), 4);
+                previousPoint = offsetNode(nodes, reached);
+                path.add(previousPoint);
+                previous = reached;
+            }
         }
 
-        return new ArrayList<>();
+        return path;
+    }
+
+    private static ArrayList<Integer> selectDashIndices(final ArrayList<Vec3> nodes) {
+        final ArrayList<Integer> indices = new ArrayList<>();
+        final int last = nodes.size() - 1;
+        Vec3 lastDashLoc = null;
+
+        for (int i = 0; i <= last; i++) {
+            final Vec3 pathElm = nodes.get(i);
+            if (i == 0 || i == last) {
+                if (i > 0)
+                    indices.add(i - 1);
+                indices.add(i);
+                lastDashLoc = pathElm;
+                continue;
+            }
+
+            if (!canDash(lastDashLoc, pathElm)) {
+                indices.add(i - 1);
+                lastDashLoc = nodes.get(i - 1);
+            }
+        }
+
+        return indices;
+    }
+
+    private static boolean canDash(final Vec3 from, final Vec3 to) {
+        if (to.distanceToSqr(from) > MAX_DASH_DISTANCE_SQUARED)
+            return false;
+
+        for (int x = Math.min((int) from.x, (int) to.x); x <= Math.max((int) from.x, (int) to.x); x++) {
+            for (int y = Math.min((int) from.y, (int) to.y); y <= Math.max((int) from.y, (int) to.y); y++) {
+                for (int z = Math.min((int) from.z, (int) to.z); z <= Math.max((int) from.z, (int) to.z); z++) {
+                    if (!isValid(x, y, z, false))
+                        return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private static Vec3 findClearCorner(final Vec3 from, final Vec3 to) {
+        final double topY = Math.max(from.y, to.y);
+        final Vec3 riseFirst = new Vec3(from.x, topY, from.z);
+        if (isClearSegment(from, riseFirst) && isClearSegment(riseFirst, to))
+            return riseFirst;
+
+        final Vec3 moveFirst = new Vec3(to.x, topY, to.z);
+        if (isClearSegment(from, moveFirst) && isClearSegment(moveFirst, to))
+            return moveFirst;
+
+        return null;
+    }
+
+    private static Vec3 offsetNode(final ArrayList<Vec3> nodes, final int index) {
+        return nodes.get(index).add(NODE_OFFSET, 0.0, NODE_OFFSET);
     }
 
     private static boolean isFinite(Vec3 vec) {
