@@ -3179,8 +3179,9 @@ public class NanoVGClickGuiScreen extends Screen {
             return CursorTypes.IBEAM;
 
         for (int i = 0, n = moduleRows.size(); i < n; i++) {
-            if (moduleRows.get(i).rect.contains(scaledMouseX, scaledMouseY))
-                return CursorTypes.POINTING_HAND;
+            ModuleRowBounds row = moduleRows.get(i);
+            if (row.rect.contains(scaledMouseX, scaledMouseY))
+                return row.module.tempEnabled ? CursorType.DEFAULT : CursorTypes.POINTING_HAND;
         }
         return CursorType.DEFAULT;
     }
@@ -3203,6 +3204,12 @@ public class NanoVGClickGuiScreen extends Screen {
                     textFocus == TextFocus.NUMBER && focusedNumberValue == control.target
                             ? CursorTypes.IBEAM
                             : CursorTypes.POINTING_HAND;
+            case MODULE_ENABLED -> ((Module) control.target).tempEnabled ? CursorType.DEFAULT : CursorTypes.POINTING_HAND;
+            case SHOW_ON_ARRAY -> ((Module) control.target).showOnArray ? CursorType.DEFAULT : CursorTypes.POINTING_HAND;
+            case BOOLEAN -> ((BooleanValue) control.target).get() ? CursorType.DEFAULT : CursorTypes.POINTING_HAND;
+            case LIST_VALUE -> openedListModule == control.owner && openedListValue == control.target
+                    ? CursorType.DEFAULT
+                    : CursorTypes.POINTING_HAND;
             default -> CursorTypes.POINTING_HAND;
         };
     }
