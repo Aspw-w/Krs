@@ -52,6 +52,10 @@ public class NegativePacketFly implements FlyEvent {
     }
 
     @Override
+    public void onMove(MoveEvent event) {
+    }
+
+    @Override
     public void onTick(TickEvent event) {
         var player = mc.player;
         if (player == null) return;

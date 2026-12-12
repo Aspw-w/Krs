@@ -70,6 +70,10 @@ public class NCPBoostFly implements FlyEvent {
     }
 
     @Override
+    public void onMove(MoveEvent event) {
+    }
+
+    @Override
     public void onTick(TickEvent event) {
     }
 

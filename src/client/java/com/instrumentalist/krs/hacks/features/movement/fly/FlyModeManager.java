@@ -60,6 +60,12 @@ public class FlyModeManager {
             case "ncp boost":
                 currentMode = new NCPBoostFly();
                 break;
+            case "librecraft":
+                currentMode = new LibreCraftFly();
+                break;
+            case "spartan":
+                currentMode = new SpartanFly();
+                break;
             default:
                 currentMode = null;
         }
@@ -81,6 +87,12 @@ public class FlyModeManager {
         FlyEvent mode = currentMode;
         if (mode != null)
             mode.onMotion(event);
+    }
+
+    public void onMove(MoveEvent event) {
+        FlyEvent mode = currentMode;
+        if (mode != null)
+            mode.onMove(event);
     }
 
     public void onTick(TickEvent event) {

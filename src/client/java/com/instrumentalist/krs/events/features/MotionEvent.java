@@ -15,6 +15,7 @@ public class MotionEvent extends EventArgument {
     public boolean onGround;
     public boolean isMoving;
     public boolean callInPost;
+    public boolean forcePosition;
     public final boolean post;
 
     public MotionEvent(double x, double y, double z, float yaw, float pitch, boolean onGround, boolean isMoving, boolean callInPost, final boolean post) {

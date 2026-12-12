@@ -23,7 +23,7 @@ public class FlyModule extends Module {
     @Setting
     private static final ListValue flyMode = new ListValue(
             "Fly Mode",
-            new String[]{"Vanilla", "Creative", "Airwalk", "Jetpack", "Float", "NCP Boost", "Watchdog Legacy", "Negative Packet", "2b2tJP Control Fast", "Modern MMC", "Vulcan Glide", "Verus Jetpack", "Matrix", "Grim 1.9-1.18.1"},
+            new String[]{"Vanilla", "Creative", "Airwalk", "Jetpack", "Float", "NCP Boost", "Watchdog Legacy", "Negative Packet", "2b2tJP Control Fast", "Modern MMC", "Vulcan Glide", "Verus Jetpack", "Matrix", "Grim 1.9-1.18.1", "Librecraft", "Spartan"},
             "Vanilla"
     );
 
@@ -96,6 +96,12 @@ public class FlyModule extends Module {
     @Setting
     public static final BooleanValue verusJetpackJumpKeyOnly = new BooleanValue("Verus Jump Key Only", false, () -> flyMode.get().equalsIgnoreCase("verus jetpack"));
 
+    @Setting
+    public static final FloatValue libreCraftSpeed = new FloatValue("Librecraft Speed", 4f, 0.3f, 10f, () -> flyMode.get().equalsIgnoreCase("librecraft"));
+
+    @Setting
+    public static final BooleanValue spartanGroundSpoof = new BooleanValue("Spartan Ground Spoof", true, () -> flyMode.get().equalsIgnoreCase("spartan"));
+
     // NCP Boost
     @Setting
     public static final BooleanValue ncpDamageBoost = new BooleanValue("NCP Damage Boost", true, () -> flyMode.get().equalsIgnoreCase("ncp boost"));
@@ -107,6 +113,10 @@ public class FlyModule extends Module {
             grim19To1181Fly.reset();
         } else if (flyModeManager.currentMode instanceof WatchdogLegacyFly) {
             WatchdogLegacyFly.enable();
+        } else if (flyModeManager.currentMode instanceof LibreCraftFly) {
+            LibreCraftFly.enable();
+        } else if (flyModeManager.currentMode instanceof SpartanFly) {
+            SpartanFly.enable();
         }
     }
 
@@ -155,6 +165,8 @@ public class FlyModule extends Module {
             if (mc.player != null) {
                 MovementUtil.stopMoving();
             }
+        } else if (flyModeManager.currentMode instanceof LibreCraftFly) {
+            LibreCraftFly.disable();
         }
     }
 
@@ -182,6 +194,11 @@ public class FlyModule extends Module {
     @Override
     public void onMotion(MotionEvent event) {
         flyModeManager.onMotion(event);
+    }
+
+    @Override
+    public void onMove(MoveEvent event) {
+        flyModeManager.onMove(event);
     }
 
     @Override

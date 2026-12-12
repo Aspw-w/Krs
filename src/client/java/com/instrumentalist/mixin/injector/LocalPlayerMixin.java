@@ -366,7 +366,7 @@ public abstract class LocalPlayerMixin extends Player {
             double finalZDiff = event.z - this.zLast;
             double finalYawDiff = (double) (event.yaw - this.yRotLast);
             double finalPitchDiff = (double) (event.pitch - this.xRotLast);
-            boolean positionChanged = Mth.lengthSquared(finalXDiff, finalYDiff, finalZDiff) > Mth.square(2.0E-4) || this.positionReminder >= 20;
+            boolean positionChanged = Mth.lengthSquared(finalXDiff, finalYDiff, finalZDiff) > Mth.square(2.0E-4) || this.positionReminder >= 20 || event.forcePosition;
             boolean rotationChanged = finalYawDiff != 0.0 || finalPitchDiff != 0.0;
             boolean movementSuppressed = (initialPositionChanged || initialRotationChanged) && !event.isMoving;
             boolean shouldSendMovePacket = !movementSuppressed && (positionChanged || rotationChanged);

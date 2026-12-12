@@ -59,6 +59,10 @@ public class Grim19To1181Fly implements FlyEvent {
     }
 
     @Override
+    public void onMove(MoveEvent event) {
+    }
+
+    @Override
     public void onTick(TickEvent event) {
     }
 

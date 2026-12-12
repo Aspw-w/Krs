@@ -100,6 +100,10 @@ public class TwoBTwoTJPControlFastFly implements FlyEvent {
     }
 
     @Override
+    public void onMove(MoveEvent event) {
+    }
+
+    @Override
     public void onTick(TickEvent event) {
         if (mc.player == null) return;
 
