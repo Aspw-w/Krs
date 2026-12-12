@@ -37,7 +37,6 @@ import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -199,15 +198,7 @@ public abstract class LocalPlayerMixin extends Player {
         if (!ModuleManager.getModuleState(Freecam.class) || !Freecam.getCanFly())
             return;
 
-        Vec3 camStart = Freecam.getCamPos(tickDelta);
-        Vec3 camEnd = camStart.add(Freecam.getScaledCamDir(this.blockInteractionRange()));
-        cir.setReturnValue(this.level().clip(new ClipContext(
-                camStart,
-                camEnd,
-                ClipContext.Block.OUTLINE,
-                ClipContext.Fluid.NONE,
-                (Entity) (Object) this
-        )));
+        cir.setReturnValue(Freecam.raycastFromCamera(tickDelta));
     }
 
     @Unique

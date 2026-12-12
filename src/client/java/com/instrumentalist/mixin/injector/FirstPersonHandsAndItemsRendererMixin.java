@@ -1,6 +1,9 @@
 package com.instrumentalist.mixin.injector;
 
 import com.instrumentalist.krs.hacks.features.render.LegacyRenderer;
+import com.instrumentalist.krs.hacks.features.player.Freecam;
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import net.minecraft.world.entity.LivingEntity;
 import com.instrumentalist.mixin.oringo.ILegacySwing;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -51,6 +54,22 @@ public abstract class FirstPersonHandsAndItemsRendererMixin implements IMinecraf
     @Shadow
     protected abstract void submitTwoHandedMap(PoseStack poseStack, SubmitNodeCollector submitNodeCollector, int lightCoords, float xRot, float inverseArmHeight, float attackValue, PlayerRenderState playerState, FirstPersonHandsAndItemsRenderState state);
 
+    @ModifyExpressionValue(method = "submitHandsWithItems", at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;swingAnimation:F"))
+    private float krs$freecamCameraSwing(float original, float partialTicks) {
+        return Freecam.hasCameraSwing() ? Freecam.getCameraSwing(partialTicks) : original;
+    }
+
+    @ModifyExpressionValue(method = "submitHandsWithItems", at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/state/level/FirstPersonHandsAndItemsRenderState;attackHand:Lnet/minecraft/world/InteractionHand;"))
+    private InteractionHand krs$freecamCameraSwingHand(InteractionHand original) {
+        return Freecam.hasCameraSwing() ? InteractionHand.MAIN_HAND : original;
+    }
+
+    @ModifyExpressionValue(method = {"submitOneHandedMap", "submitTwoHandedMap", "submitPlayerArm", "submitArmWithItem"},
+            at = @At(value = "FIELD", target = "Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;currentSwing:Lnet/minecraft/world/entity/LivingEntity$SwingDescription;"))
+    private LivingEntity.SwingDescription krs$freecamCameraSwingDescription(LivingEntity.SwingDescription original) {
+        return Freecam.getCameraSwingDescription(original);
+    }
+
     @Inject(method = "submitHandsWithItems", at = @At("HEAD"), cancellable = true)
     private void legacyRendererFirstPersonHook(float partialTicks, PoseStack poseStack, SubmitNodeCollector submitNodeCollector, PlayerRenderState playerState, FirstPersonHandsAndItemsRenderState state, CallbackInfo ci) {
         AvatarRenderState avatar = playerState.avatarRenderState;
@@ -61,8 +80,9 @@ public abstract class FirstPersonHandsAndItemsRendererMixin implements IMinecraf
         if (state.isScoping) return;
 
         LocalPlayer player = Minecraft.getInstance().player;
-        float f = player != null ? ((ILegacySwing) player).krs$getLegacySwing(partialTicks) : avatar.swingAnimation;
-        InteractionHand enumhand = state.attackHand;
+        boolean cameraSwing = Freecam.hasCameraSwing();
+        float f = cameraSwing ? Freecam.getCameraSwing(partialTicks) : player != null ? ((ILegacySwing) player).krs$getLegacySwing(partialTicks) : avatar.swingAnimation;
+        InteractionHand enumhand = cameraSwing ? InteractionHand.MAIN_HAND : state.attackHand;
         float f1 = avatar.xRot;
         boolean flag = true;
         boolean flag1 = true;

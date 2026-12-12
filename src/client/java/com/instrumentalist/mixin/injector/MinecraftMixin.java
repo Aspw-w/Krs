@@ -178,12 +178,14 @@ public abstract class MinecraftMixin implements IMinecraft {
 
     @Inject(method = "pick", at = @At("RETURN"))
     private void ghostHandPickHook(float partialTicks, CallbackInfo ci) {
-        if (Freecam.isHotbarActive()) {
+        if (Freecam.isHotbarActive() && !Freecam.usesHeldItem()) {
             Vec3 camera = Freecam.getCamPos(partialTicks);
             this.hitResult = BlockHitResult.miss(camera, Direction.UP, BlockPos.containing(camera));
             this.crosshairPickEntity = null;
             return;
         }
+        if (Freecam.isHotbarActive())
+            return;
         this.hitResult = GhostHand.modifyHitResult(this.hitResult);
     }
 

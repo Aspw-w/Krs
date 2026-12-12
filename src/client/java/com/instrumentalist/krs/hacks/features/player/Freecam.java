@@ -9,6 +9,7 @@ import com.instrumentalist.krs.hacks.Module;
 import com.instrumentalist.krs.hacks.ModuleCategory;
 import com.instrumentalist.krs.hacks.ModuleManager;
 import com.instrumentalist.krs.utils.input.Keys;
+import com.instrumentalist.krs.hacks.features.render.LegacyRenderer;
 import com.instrumentalist.krs.utils.move.InputUtil;
 import com.instrumentalist.krs.utils.value.BooleanValue;
 import com.instrumentalist.krs.utils.value.IntValue;
@@ -25,6 +26,8 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -35,6 +38,9 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.entity.EntitySelector;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -56,13 +62,14 @@ import java.util.Optional;
 public class Freecam extends Module {
 
     private static final double EYE_HEIGHT = 1.62;
-    private static final int SLOT_SPEED = 0;
-    private static final int SLOT_WAND = 1;
-    private static final int SLOT_NO_CLIP = 2;
-    private static final int SLOT_PLAYERS = 3;
+    private static final int SLOT_HELD = 0;
+    private static final int SLOT_SPEED = 1;
+    private static final int SLOT_WAND = 2;
+    private static final int SLOT_NO_CLIP = 3;
+    private static final int SLOT_PLAYERS = 4;
     private static final int PLAYERS_PER_PAGE = 7;
     private static final int SLOT_NEXT_PAGE = 7;
-    private static final int SLOT_CONTROL = 4;
+    private static final int SLOT_CONTROL = 5;
     private static final int SLOT_BACK = 8;
 
     private static final IntValue speed = new IntValue("Speed", 2, 1, 9);
@@ -92,6 +99,11 @@ public class Freecam extends Module {
     private static boolean rightHeld = false;
     private static boolean leftHeld = false;
     private static boolean keepSneak = false;
+    private static boolean cameraSwinging = false;
+    private static float cameraSwingTicks = 0f;
+    private static float cameraSwing = 0f;
+    private static float prevCameraSwing = 0f;
+    private static LivingEntity.SwingDescription cameraSwingDescription = null;
 
     private Vec3 flyMotion = Vec3.ZERO;
     private final Simulation simulation = new Simulation();
@@ -124,6 +136,7 @@ public class Freecam extends Module {
         resetPlayerList();
         rightHeld = false;
         leftHeld = false;
+        resetCameraSwing();
         flyMotion = Vec3.ZERO;
         simulation.reset(player.position(), Vec3.ZERO, true);
         makeToolBar();
@@ -139,6 +152,7 @@ public class Freecam extends Module {
         rightHeld = false;
         leftHeld = false;
         keepSneak = false;
+        resetCameraSwing();
         selectedTool = 0;
         speed.set(2);
         noClip.set(true);
@@ -152,8 +166,13 @@ public class Freecam extends Module {
 
     @Override
     public void onTick(TickEvent event) {
+        tickCameraSwing();
+
         if (!isHotbarActive())
             return;
+
+        if (!usesHeldItem())
+            releaseHeldItemKeys();
 
         KeyMapping[] slots = mc.options.keyHotbarSlots;
         for (int i = 0; i < slots.length; i++) {
@@ -237,6 +256,9 @@ public class Freecam extends Module {
         boolean press = event.action == Keys.PRESS;
         boolean release = event.action == Keys.RELEASE;
 
+        if (usesHeldItem())
+            return;
+
         if (release) {
             if (right)
                 rightHeld = false;
@@ -258,8 +280,10 @@ public class Freecam extends Module {
         } else {
             if (press || release)
                 leftHeld = press;
-            if (press)
+            if (press) {
+                startCameraSwing();
                 attackTool();
+            }
         }
     }
 
@@ -276,9 +300,76 @@ public class Freecam extends Module {
             return;
         }
         selectedTool = slot;
-        if (getHotbarStack(selectedTool).isEmpty()) {
-            for (int i = 0; i < 9 && getHotbarStack(selectedTool).isEmpty(); i++)
-                selectedTool = Math.floorMod(selectedTool - direction, 9);
+        for (int i = 0; i < 9 && selectedTool != SLOT_HELD && getHotbarStack(selectedTool).isEmpty(); i++)
+            selectedTool = Math.floorMod(selectedTool - direction, 9);
+    }
+
+    private static int cameraSwingDuration() {
+        return mc.player == null ? 6 : Math.max(1, LegacyRenderer.armSwingAnimationEnd(mc.player));
+    }
+
+    private static void startCameraSwing() {
+        int duration = cameraSwingDuration();
+        if (!cameraSwinging || cameraSwingTicks >= duration / 2f || cameraSwingTicks < 0f) {
+            cameraSwingTicks = -1f;
+            cameraSwinging = true;
+            cameraSwingDescription = new LivingEntity.SwingDescription(InteractionHand.MAIN_HAND,
+                    getHotbarStack(selectedSlot()).getAttackAnimation(), duration);
+        }
+    }
+
+    private static void tickCameraSwing() {
+        prevCameraSwing = cameraSwing;
+        if (!cameraSwinging) {
+            cameraSwingTicks = 0f;
+            cameraSwing = 0f;
+            return;
+        }
+        int duration = cameraSwingDuration();
+        cameraSwingTicks++;
+        if (cameraSwingTicks >= duration) {
+            cameraSwingTicks = 0f;
+            cameraSwinging = false;
+        }
+        cameraSwing = Math.max(cameraSwingTicks, 0f) / duration;
+    }
+
+    private static void resetCameraSwing() {
+        cameraSwinging = false;
+        cameraSwingTicks = 0f;
+        cameraSwing = 0f;
+        prevCameraSwing = 0f;
+        cameraSwingDescription = null;
+    }
+
+    public static boolean hasCameraSwing() {
+        return isHotbarActive() && (cameraSwinging || cameraSwing > 0f || prevCameraSwing > 0f);
+    }
+
+    public static LivingEntity.SwingDescription getCameraSwingDescription(LivingEntity.SwingDescription original) {
+        return hasCameraSwing() && cameraSwingDescription != null ? cameraSwingDescription : original;
+    }
+
+    public static float getCameraSwing(float partialTicks) {
+        float delta = cameraSwing - prevCameraSwing;
+        if (delta < 0f)
+            delta++;
+        return prevCameraSwing + delta * partialTicks;
+    }
+
+    private static void releaseHeldItemKeys() {
+        LocalPlayer player = mc.player;
+        if (player == null)
+            return;
+        if (mc.options.keyUse.isDown()) {
+            mc.options.keyUse.setDown(false);
+            if (player.isUsingItem() && mc.gameMode != null)
+                mc.gameMode.releaseUsingItem(player);
+        }
+        if (mc.options.keyAttack.isDown()) {
+            mc.options.keyAttack.setDown(false);
+            if (mc.gameMode != null)
+                mc.gameMode.stopDestroyBlock();
         }
     }
 
@@ -637,8 +728,40 @@ public class Freecam extends Module {
     public static ItemStack getHotbarStack(int slot) {
         if (slot < 0 || slot >= 9)
             return ItemStack.EMPTY;
+        if (slot == SLOT_HELD && !changingSpeed && !listingPlayers)
+            return mc.player == null ? ItemStack.EMPTY : mc.player.getMainHandItem();
         ItemStack stack = changingSpeed ? speedItems[slot] : listingPlayers ? playerItems[slot] : hotbar[slot];
         return stack == null ? ItemStack.EMPTY : stack;
+    }
+
+    public static boolean usesHeldItem() {
+        return canFly && !changingSpeed && !listingPlayers && selectedTool == SLOT_HELD;
+    }
+
+    public static HitResult raycastFromCamera(float partialTicks) {
+        LocalPlayer player = mc.player;
+        Vec3 start = getCamPos(partialTicks);
+        Vec3 direction = getScaledCamDir(1.0);
+        if (player == null)
+            return BlockHitResult.miss(start, Direction.UP, BlockPos.containing(start));
+
+        double reach = Math.max(player.blockInteractionRange(), player.entityInteractionRange());
+        double distance = Math.min(start.distanceTo(player.getEyePosition(partialTicks)) + reach + 1.0, 128.0);
+        Vec3 end = start.add(direction.scale(distance));
+        BlockHitResult blockHit = player.level().clip(new ClipContext(start, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
+        double blockDistance = blockHit.getType() == HitResult.Type.MISS ? distance * distance : blockHit.getLocation().distanceToSqr(start);
+
+        EntityHitResult entityHit = ProjectileUtil.getEntityHitResult(player, start, end, new AABB(start, end).inflate(1.0),
+                EntitySelector.CAN_BE_PICKED, blockDistance);
+        if (entityHit != null && entityHit.getLocation().distanceToSqr(start) < blockDistance) {
+            if (player.isWithinEntityInteractionRange(entityHit.getEntity(), 0.0))
+                return entityHit;
+            return BlockHitResult.miss(entityHit.getLocation(), Direction.UP, BlockPos.containing(entityHit.getLocation()));
+        }
+
+        if (blockHit.getType() == HitResult.Type.BLOCK && !player.isWithinBlockInteractionRange(blockHit.getBlockPos(), 0.0))
+            return BlockHitResult.miss(blockHit.getLocation(), blockHit.getDirection(), blockHit.getBlockPos());
+        return blockHit;
     }
 
     public static boolean isAimingPlayer() {
