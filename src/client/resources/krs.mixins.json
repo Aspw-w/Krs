@@ -17,6 +17,7 @@
     "AvatarRendererMixin",
     "BiomeMixin",
     "BlockCollisionsMixin",
+    "BlockItemMixin",
     "BlockMixin",
     "BlockRendererMixin",
     "BlockStateBaseMixin",

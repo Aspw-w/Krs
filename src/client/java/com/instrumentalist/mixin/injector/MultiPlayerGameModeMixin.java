@@ -5,6 +5,7 @@ import com.instrumentalist.krs.events.features.AttackEvent;
 import com.instrumentalist.krs.events.features.CancelBlockBreakingEvent;
 import com.instrumentalist.krs.hacks.ModuleManager;
 import com.instrumentalist.krs.hacks.features.player.FastBreak;
+import com.instrumentalist.krs.hacks.features.world.Nuker;
 import com.instrumentalist.krs.utils.world.QueuedMiner;
 import com.instrumentalist.krs.utils.entity.ItemUseHold;
 import net.minecraft.client.Minecraft;
@@ -83,8 +84,10 @@ public abstract class MultiPlayerGameModeMixin {
     private void notifyDestroyedBlock(BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
         BlockState state = krs$destroyingState;
         krs$destroyingState = null;
-        if (cir.getReturnValueZ())
+        if (cir.getReturnValueZ()) {
             QueuedMiner.onBlockDestroyed(pos, state);
+            Nuker.onBlockDestroyed(pos);
+        }
     }
 
     @Inject(method = "releaseUsingItem", at = @At("HEAD"), cancellable = true)

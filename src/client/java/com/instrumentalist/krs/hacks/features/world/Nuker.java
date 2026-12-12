@@ -15,9 +15,12 @@ import com.instrumentalist.krs.utils.value.BooleanValue;
 import com.instrumentalist.krs.utils.value.IntValue;
 import com.instrumentalist.krs.utils.value.ListValue;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.NoteBlock;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
@@ -26,11 +29,15 @@ import com.instrumentalist.krs.utils.input.Keys;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashMap;
 
 public class Nuker extends Module {
 
     @Setting
     private static final ListValue mode = new ListValue("Mode", new String[]{"Normal", "Floor"}, "Normal");
+
+    @Setting
+    private static final BooleanValue click = new BooleanValue("Click", false);
 
     @Setting
     private static final ListValue clickMode = new ListValue("Click Mode", new String[]{"Break", "Place"}, "Break");
@@ -51,6 +58,16 @@ public class Nuker extends Module {
     private static final IntValue nukeSpeed = new IntValue("Nuke Speed", 10, 1, 10, () -> !singleBlock.get() && delay.get());
 
     @Setting
+    private static final BooleanValue breakEffects = new BooleanValue("Break Effects", true,
+            () -> !singleBlock.get() && clickMode.get().equalsIgnoreCase("Break"));
+
+    @Setting
+    private static final BooleanValue limitBlocks = new BooleanValue("Limit Blocks Per Tick", true, () -> !singleBlock.get());
+
+    @Setting
+    private static final IntValue maxBlocksPerTick = new IntValue("Max Blocks Per Tick", 5, 1, 50, () -> !singleBlock.get() && limitBlocks.get());
+
+    @Setting
     private static final ListValue swingOrderMode = new ListValue("Swing Order Mode", new String[]{"Normal", "Packet", "No Order"}, "Packet");
 
     @Setting
@@ -60,12 +77,15 @@ public class Nuker extends Module {
     private static final BooleanValue showBlockHighlight = new BooleanValue("Block Highlight", false);
 
     private static boolean wasBreaking = false;
+    private static boolean nuking = false;
+    private static BlockPos clickCenter = null;
 
     private final MSTimer nukeTimer = new MSTimer();
     private final BlockHighlight blockHighlight = new BlockHighlight(0.45f, RenderColors.NUKER).visibleWhen(() -> showBlockHighlight.get());
     private BlockPos currentBlock = null;
     private final ArrayDeque<BlockPos> blockQueue = new ArrayDeque<>(256);
     private final ArrayList<BlockPos> potentialBlocks = new ArrayList<>(256);
+    private final HashMap<BlockPos, Long> effectTimes = new HashMap<>();
     private long breakStartTime = 0L;
     private int originalSlot = -1;
 
@@ -75,6 +95,8 @@ public class Nuker extends Module {
 
     @Override
     public void onDisable() {
+        clickCenter = null;
+        effectTimes.clear();
         blockQueue.clear();
         breakStartTime = 0;
         currentBlock = null;
@@ -141,7 +163,7 @@ public class Nuker extends Module {
         if (farthestFirst)
             potentialBlocks.sort((a, b) -> Double.compare(b.distSqr(playerPos), a.distSqr(playerPos)));
         else
-            potentialBlocks.sort((a, b) -> Double.compare(a.distSqr(playerPos), b.distSqr(playerPos)));
+            potentialBlocks.sort((a, b) -> a.getY() != b.getY() ? Integer.compare(b.getY(), a.getY()) : Double.compare(a.distSqr(playerPos), b.distSqr(playerPos)));
     }
 
     private boolean isWithinRange(LocalPlayer player, BlockPos pos, int rangeValue) {
@@ -160,6 +182,15 @@ public class Nuker extends Module {
         }
     }
 
+    private static boolean useItemOn(MultiPlayerGameMode gameMode, LocalPlayer player, BlockHitResult hitResult) {
+        nuking = true;
+        try {
+            return gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hitResult).consumesAction();
+        } finally {
+            nuking = false;
+        }
+    }
+
     private void resetBreaking(LocalPlayer player, boolean stopDestroying) {
         if (stopDestroying)
             PlayerUtil.INSTANCE.stopDestroyBlock();
@@ -172,7 +203,27 @@ public class Nuker extends Module {
         wasBreaking = false;
     }
 
-    private void handleMultiBlock(LocalPlayer player, ClientLevel level, BlockPos playerPos, int startY, int rangeValue, boolean breaking, boolean placing, boolean noteOnly) {
+    private void keepReachableFromPlayer(LocalPlayer player, int rangeValue, boolean clicking) {
+        if (clicking)
+            potentialBlocks.removeIf(pos -> !isWithinRange(player, pos, rangeValue));
+    }
+
+    public static void onBlockDestroyed(BlockPos pos) {
+        if (clickMode.get().equalsIgnoreCase("break"))
+            setClickCenter(pos);
+    }
+
+    public static void onBlockPlaced(BlockPos pos) {
+        if (clickMode.get().equalsIgnoreCase("place"))
+            setClickCenter(pos);
+    }
+
+    private static void setClickCenter(BlockPos pos) {
+        if (!nuking && click.get() && ModuleManager.getModuleState(Nuker.class))
+            clickCenter = pos.immutable();
+    }
+
+    private void handleMultiBlock(LocalPlayer player, ClientLevel level, BlockPos playerPos, int startY, int rangeValue, boolean breaking, boolean placing, boolean noteOnly, boolean clicking) {
         if (currentBlock != null && breaking)
             PlayerUtil.INSTANCE.stopDestroyBlock();
 
@@ -180,6 +231,7 @@ public class Nuker extends Module {
         breakStartTime = 0L;
 
         collectPotentialBlocks(level, playerPos, null, startY, rangeValue, breaking, placing, noteOnly, false);
+        keepReachableFromPlayer(player, rangeValue, clicking);
 
         if (potentialBlocks.isEmpty()) {
             resetBreaking(player, breaking);
@@ -196,10 +248,14 @@ public class Nuker extends Module {
             return;
 
         boolean handledBlock = false;
+        int handledCount = 0;
+        int maxBlocks = limitBlocks.get() ? maxBlocksPerTick.get() : Integer.MAX_VALUE;
+        long now = System.currentTimeMillis();
+        effectTimes.values().removeIf(time -> now - time > 1000L);
         var gameMode = mc.gameMode;
         if (gameMode == null) return;
 
-        while (!blockQueue.isEmpty()) {
+        while (!blockQueue.isEmpty() && handledCount < maxBlocks) {
             BlockPos targetPos = blockQueue.poll();
             if (!shouldHandleBlock(level, targetPos, breaking, placing, noteOnly))
                 continue;
@@ -208,12 +264,22 @@ public class Nuker extends Module {
 
             if (breaking) {
                 selectBestTool(player, targetPos);
-                PlayerUtil.INSTANCE.nukeBlockWithPacket(hitResult, swingOrderMode.get());
+                var brokenState = level.getBlockState(targetPos);
+                nuking = true;
+                try {
+                    PlayerUtil.INSTANCE.nukeBlockWithPacket(hitResult, swingOrderMode.get());
+                } finally {
+                    nuking = false;
+                }
+                if (breakEffects.get() && effectTimes.putIfAbsent(targetPos, now) == null)
+                    level.levelEvent(LevelEvent.PARTICLES_AND_SOUND_DESTROY_BLOCK, targetPos, Block.getId(brokenState));
                 handledBlock = true;
+                handledCount++;
             } else if (placing) {
-                if (gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hitResult).consumesAction()) {
+                if (useItemOn(gameMode, player, hitResult)) {
                     PlayerUtil.INSTANCE.swingInteractHand(InteractionHand.MAIN_HAND, swingOrderMode.get());
                     handledBlock = true;
+                    handledCount++;
                 }
             }
         }
@@ -247,9 +313,21 @@ public class Nuker extends Module {
         boolean placing = clickMode.get().equalsIgnoreCase("place");
         boolean noteOnly = noteBlockOnly.get();
         boolean single = singleBlock.get();
+        boolean clicking = click.get();
+
+        if (clicking) {
+            if (clickCenter == null) {
+                if (wasBreaking || currentBlock != null) {
+                    resetBreaking(player, breaking);
+                    Client.rotationManager.stopRotation();
+                }
+                return;
+            }
+            playerPos = clickCenter;
+        }
 
         if (!single) {
-            handleMultiBlock(player, level, playerPos, startY, rangeValue, breaking, placing, noteOnly);
+            handleMultiBlock(player, level, playerPos, startY, rangeValue, breaking, placing, noteOnly, clicking);
             return;
         }
 
@@ -269,6 +347,7 @@ public class Nuker extends Module {
 
         if (current == null) {
             collectPotentialBlocks(level, playerPos, single ? player.position() : null, startY, rangeValue, breaking, placing, noteOnly, single);
+            keepReachableFromPlayer(player, rangeValue, clicking);
 
             if (potentialBlocks.isEmpty()) {
                 resetBreaking(player, breaking);
@@ -298,7 +377,12 @@ public class Nuker extends Module {
             selectBestTool(player, current);
 
             if (single || !delay.get() || nukeTimer.hasTimePassed(1000L / (nukeSpeed.get() + 3))) {
-                PlayerUtil.INSTANCE.destroyBlock(hitResult, swingOrderMode.get());
+                nuking = true;
+                try {
+                    PlayerUtil.INSTANCE.destroyBlock(hitResult, swingOrderMode.get());
+                } finally {
+                    nuking = false;
+                }
                 nukeTimer.reset();
             }
 
@@ -307,7 +391,7 @@ public class Nuker extends Module {
                 breakStartTime = 0L;
             }
         } else if (placing) {
-            if (gameMode.useItemOn(player, InteractionHand.MAIN_HAND, hitResult).consumesAction()) {
+            if (useItemOn(gameMode, player, hitResult)) {
                 PlayerUtil.INSTANCE.swingInteractHand(InteractionHand.MAIN_HAND, swingOrderMode.get());
                 currentBlock = null;
                 breakStartTime = 0L;
