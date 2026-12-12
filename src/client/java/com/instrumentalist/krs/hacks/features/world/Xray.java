@@ -182,7 +182,6 @@ public class Xray extends Module {
                 Blocks.NETHER_GOLD_ORE,
                 Blocks.NETHER_QUARTZ_ORE,
                 Blocks.NETHERITE_BLOCK,
-                Blocks.QUARTZ_BLOCK,
                 Blocks.CHEST,
                 Blocks.DISPENSER,
                 Blocks.DROPPER,
