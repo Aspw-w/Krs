@@ -79,6 +79,8 @@ public class KillAura extends Module {
     private static final double WURST_TP_REACH_RADIUS_MARGIN = 0.5D;
     private static final int WURST_TP_REACH_ANGLE_STEPS = 12;
     private static final double WURST_TP_REACH_ANGLE_STEP = Math.PI / 12.0D;
+    private static final int WURST_TP_PATH_ATTEMPTS = 4;
+    private static final int WURST_TP_MAX_DESTINATIONS = 24;
     private static final double[] SMART_ROTATION_OFFSETS = {
             0.0D, 0.03125D, 0.0625D, 0.09375D,
             0.125D, 0.15625D, 0.1875D, 0.21875D,
@@ -800,6 +802,7 @@ public class KillAura extends Module {
             canHitTargetAtRotation = faceSmartRotation(closestEntity, getRotationSpeed(), realTargetReach, canAttackThroughWalls);
 
         if (spreadingTeleport) {
+            playVisualSwing(closestEntity);
             advancePendingTeleportSequence();
             return;
         }
@@ -2395,50 +2398,109 @@ public class KillAura extends Module {
             return null;
 
         double attackReachSquared = square(attackReach);
-        if (EntityExtension.squaredBoxedDistanceTo(target, mc.player.getEyePosition()) <= attackReachSquared)
+        boolean needsSight = !throughWalls.get();
+        Vec3 eyePosition = mc.player.getEyePosition();
+        if (EntityExtension.squaredBoxedDistanceTo(target, eyePosition) <= attackReachSquared
+                && (!needsSight || canSeeTargetFrom(target, eyePosition)))
             return null;
 
         Vec3 from = mc.player.position();
-        Vec3 destination = findWurstReachDestination(target, attackReach, attackReachSquared);
-        if (destination == null)
+        ArrayList<Vec3> destinations = collectWurstReachDestinations(target, attackReach, attackReachSquared, needsSight);
+
+        for (Vec3 destination : destinations)
+            if (!isSameBlockPosition(from, destination) && isClearTeleportSegment(from, destination))
+                return new ResolvedTeleportPath(destination, directWurstHop(destination));
+
+        Vec3 partialStep = null;
+        int attempts = 0;
+        for (Vec3 destination : destinations) {
+            if (attempts++ >= WURST_TP_PATH_ATTEMPTS)
+                break;
+
+            ArrayList<Vec3> points = MainPathFinder.computePath(from, destination);
+            Vec3 step = findWurstPathStep(from, points);
+            if (step == null)
+                continue;
+
+            if (reachesWurstDestination(points, destination))
+                return new ResolvedTeleportPath(step, directWurstHop(step));
+            if (partialStep == null)
+                partialStep = step;
+        }
+
+        if (partialStep == null)
+            partialStep = findWurstPathStep(from, MainPathFinder.computePath(from, target.position()));
+        if (partialStep == null)
             return null;
 
-        if (isClearTeleportSegment(from, destination))
-            return new ResolvedTeleportPath(destination, directWurstHop(destination));
-
-        Vec3 step = findWurstPathStep(from, destination);
-        if (step == null)
-            return null;
-
-        return new ResolvedTeleportPath(step, directWurstHop(step));
+        return new ResolvedTeleportPath(partialStep, directWurstHop(partialStep));
     }
 
-    private Vec3 findWurstReachDestination(Entity target, double attackReach, double attackReachSquared) {
+    private ArrayList<Vec3> collectWurstReachDestinations(Entity target, double attackReach, double attackReachSquared,
+                                                          boolean needsSight) {
+        ArrayList<Vec3> destinations = new ArrayList<>();
         double minimumRadius = (target.getBbWidth() + mc.player.getBbWidth()) * 0.5D
                 + RANDOM_TP_COLLISION_MARGIN;
         double maximumRadius = attackReach + target.getBbWidth() * 0.5D
                 - RANDOM_TP_COLLISION_MARGIN;
         if (maximumRadius < minimumRadius)
-            return null;
+            return destinations;
 
-        double radius = Math.max(minimumRadius, maximumRadius - WURST_TP_REACH_RADIUS_MARGIN);
+        double outerRadius = Math.max(minimumRadius, maximumRadius - WURST_TP_REACH_RADIUS_MARGIN);
+        double innerRadius = Math.max(minimumRadius, (outerRadius + minimumRadius) * 0.5D);
+        double[] radii = outerRadius - innerRadius > 0.5D
+                ? new double[]{outerRadius, innerRadius}
+                : new double[]{outerRadius};
         double baseAngle = Math.atan2(mc.player.getZ() - target.getZ(), mc.player.getX() - target.getX());
         int baseY = Mth.floor(target.getBoundingBox().minY);
+        HashSet<Long> visited = new HashSet<>();
 
         for (int index = 0; index <= WURST_TP_REACH_ANGLE_STEPS * 2; index++) {
             int step = (index + 1) / 2;
             double angle = baseAngle + (index % 2 == 0 ? step : -step) * WURST_TP_REACH_ANGLE_STEP;
-            int blockX = Mth.floor(target.getX() + Math.cos(angle) * radius);
-            int blockZ = Mth.floor(target.getZ() + Math.sin(angle) * radius);
 
-            for (int verticalOffset : RANDOM_TP_VERTICAL_OFFSETS) {
-                Vec3 candidate = Vec3.atBottomCenterOf(new BlockPos(blockX, baseY + verticalOffset, blockZ));
-                if (isValidRandomTeleportPosition(target, candidate, attackReachSquared))
-                    return candidate;
+            for (double radius : radii) {
+                int blockX = Mth.floor(target.getX() + Math.cos(angle) * radius);
+                int blockZ = Mth.floor(target.getZ() + Math.sin(angle) * radius);
+
+                for (int verticalOffset : RANDOM_TP_VERTICAL_OFFSETS) {
+                    BlockPos blockPos = new BlockPos(blockX, baseY + verticalOffset, blockZ);
+                    if (!visited.add(blockPos.asLong()))
+                        continue;
+
+                    Vec3 candidate = Vec3.atBottomCenterOf(blockPos);
+                    if (!isValidRandomTeleportPosition(target, candidate, attackReachSquared))
+                        continue;
+                    if (needsSight && !canSeeTargetFrom(target, candidate.add(0.0D, mc.player.getEyeHeight(), 0.0D)))
+                        continue;
+
+                    destinations.add(candidate);
+                    if (destinations.size() >= WURST_TP_MAX_DESTINATIONS)
+                        return destinations;
+                    break;
+                }
             }
         }
 
-        return null;
+        return destinations;
+    }
+
+    private boolean canSeeTargetFrom(Entity target, Vec3 eyePosition) {
+        if (isUnobstructed(eyePosition, target.getEyePosition()))
+            return true;
+        return isUnobstructed(eyePosition, target.getBoundingBox().getCenter());
+    }
+
+    private boolean isUnobstructed(Vec3 from, Vec3 to) {
+        return mc.level.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mc.player))
+                .getType() == HitResult.Type.MISS;
+    }
+
+    private static boolean reachesWurstDestination(ArrayList<Vec3> points, Vec3 destination) {
+        if (points == null || points.isEmpty())
+            return false;
+        Vec3 last = points.getLast();
+        return last != null && last.distanceToSqr(destination) <= 1.0D;
     }
 
     private static ArrayList<Vec3> directWurstHop(Vec3 to) {
@@ -2447,8 +2509,7 @@ public class KillAura extends Module {
         return hops;
     }
 
-    private Vec3 findWurstPathStep(Vec3 from, Vec3 to) {
-        ArrayList<Vec3> points = MainPathFinder.computePath(from, to);
+    private Vec3 findWurstPathStep(Vec3 from, ArrayList<Vec3> points) {
         if (points == null || points.isEmpty())
             return null;
 

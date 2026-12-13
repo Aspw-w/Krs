@@ -5,12 +5,14 @@ import com.instrumentalist.krs.hacks.ModuleManager;
 import com.instrumentalist.krs.hacks.features.movement.InventoryMove;
 import com.instrumentalist.krs.hacks.features.movement.fly.FlyEvent;
 import com.instrumentalist.krs.hacks.features.movement.fly.FlyModule;
+import com.instrumentalist.krs.utils.ChatUtil;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import com.instrumentalist.krs.utils.math.TimerUtil;
 import com.instrumentalist.krs.utils.move.InputUtil;
 import com.instrumentalist.krs.utils.move.MovementUtil;
+import com.instrumentalist.krs.utils.packet.BlinkUtil;
 import com.instrumentalist.krs.utils.packet.PacketUtil;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.Packet;
@@ -51,6 +53,7 @@ public class WatchdogLegacyFly implements FlyEvent {
     private static final long PEARL_PENDING_MS = 10000L;
     private static final long DAMAGE_TIMEOUT_MS = 5000L;
     private static boolean awaitingDamage = false;
+    private static boolean blinking = false;
     private static boolean skipMotionTick = false;
     private static long damageRequestTime = 0L;
 
@@ -74,6 +77,7 @@ public class WatchdogLegacyFly implements FlyEvent {
     }
 
     public static void enable() {
+        releaseBlink(true);
         flagged = false;
         started = false;
         airStart = false;
@@ -109,6 +113,8 @@ public class WatchdogLegacyFly implements FlyEvent {
             }
             PacketUtil.sendPacket(new ServerboundMovePlayerPacket.Pos(player.position().x, player.position().y, player.position().z, true, false));
 
+            BlinkUtil.INSTANCE.doBlink();
+            blinking = true;
             awaitingDamage = true;
             damageRequestTime = System.currentTimeMillis();
             moveSpeed = 0.0;
@@ -130,7 +136,15 @@ public class WatchdogLegacyFly implements FlyEvent {
         moveSpeed = 1.6;
     }
 
+    private static void releaseBlink(boolean flush) {
+        if (!blinking) return;
+        blinking = false;
+        BlinkUtil.INSTANCE.sync(flush, true);
+        BlinkUtil.INSTANCE.stopBlink();
+    }
+
     public static void disable() {
+        releaseBlink(!awaitingDamage);
         flagged = false;
         started = false;
         airStart = false;
@@ -189,6 +203,7 @@ public class WatchdogLegacyFly implements FlyEvent {
 
         if (awaitingDamage || waitingForSelfDamage(mc.player)) {
             LocalPlayer player = mc.player;
+            TimerUtil.timerSpeed = 0.2f;
             InputUtil.stop(player.input);
             MovementUtil.setVelocityY(0.0);
             MovementUtil.stopMoving();
@@ -225,7 +240,11 @@ public class WatchdogLegacyFly implements FlyEvent {
                 moveSpeed -= moveSpeed / 249;
         }
 
-        TimerUtil.timerSpeed = 1.1f;
+        if (moveSpeed >= 1.35) {
+            TimerUtil.timerSpeed = 3f;
+        } else {
+            TimerUtil.timerSpeed = 1.1f;
+        }
 
         MovementUtil.strafe((float) moveSpeed);
     }
@@ -241,6 +260,7 @@ public class WatchdogLegacyFly implements FlyEvent {
 
         if (!started) {
             if (waitingForSelfDamage(player)) {
+                TimerUtil.timerSpeed = 0.2f;
                 MovementUtil.stopMoving();
             }
             if (event.post)
@@ -254,6 +274,7 @@ public class WatchdogLegacyFly implements FlyEvent {
 
             if (player.hurtTime > 0) {
                 awaitingDamage = false;
+                releaseBlink(true);
                 boost(player);
             } else if (System.currentTimeMillis() - damageRequestTime > DAMAGE_TIMEOUT_MS) {
                 FlyModule flyModule = ModuleManager.getModule(FlyModule.class);
@@ -266,7 +287,14 @@ public class WatchdogLegacyFly implements FlyEvent {
         event.onGround = true;
 
         if (!event.post) {
-            player.setPos(player.getX(), player.getY() - 8e-6, player.getZ());
+            if (moveSpeed >= 1.1) {
+                if (moveSpeed < 1.15 && player.tickCount % 3 == 0) {
+                    PacketUtil.sendPacket(new ServerboundMovePlayerPacket.Pos(player.position().x, player.position().y, player.position().z, true, false));
+                }
+                player.setPos(player.getX(), player.position().y + 1.0E-10, player.getZ());
+            } else {
+                player.setPos(player.getX(), player.getY() - 8e-6, player.getZ());
+            }
         }
     }
 
