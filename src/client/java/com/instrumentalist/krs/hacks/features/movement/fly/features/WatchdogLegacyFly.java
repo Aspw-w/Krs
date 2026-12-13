@@ -203,7 +203,6 @@ public class WatchdogLegacyFly implements FlyEvent {
 
         if (awaitingDamage || waitingForSelfDamage(mc.player)) {
             LocalPlayer player = mc.player;
-            TimerUtil.timerSpeed = 0.3f;
             InputUtil.stop(player.input);
             MovementUtil.setVelocityY(0.0);
             MovementUtil.stopMoving();
@@ -241,7 +240,7 @@ public class WatchdogLegacyFly implements FlyEvent {
         }
 
         if (moveSpeed >= 1.35) {
-            TimerUtil.timerSpeed = 2.5f;
+            TimerUtil.timerSpeed = 1.3f;
         } else {
             TimerUtil.timerSpeed = 1.1f;
         }
@@ -260,7 +259,6 @@ public class WatchdogLegacyFly implements FlyEvent {
 
         if (!started) {
             if (waitingForSelfDamage(player)) {
-                TimerUtil.timerSpeed = 0.3f;
                 MovementUtil.stopMoving();
             }
             if (event.post)
