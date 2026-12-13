@@ -14,6 +14,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.commands.SuggestionBox;
 import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.entity.player.Player;
@@ -51,13 +52,43 @@ public final class ChatCommandTree {
     private static final SuggestionProvider<SuggestionContext> GOTO_TARGETS =
             (context, builder) -> {
                 List<String> targets = new ArrayList<>();
-                BlockPos looking = lookingBlock();
-                if (looking != null)
-                    targets.add(looking.getX() + " " + looking.getY() + " " + looking.getZ());
-                targets.add("stop");
+                BlockPos stand = lookingStand();
+                if (stand != null)
+                    targets.add(stand.getX() + " " + stand.getY() + " " + stand.getZ());
+                targets.add("~ ~ ~");
                 targets.addAll(playerNames());
                 return SuggestionContext.suggest(targets, builder);
             };
+    private static final SuggestionProvider<SuggestionContext> GOTO_Y =
+            (context, builder) -> {
+                List<String> values = new ArrayList<>();
+                BlockPos stand = lookingStand();
+                if (stand != null)
+                    values.add(stand.getY() + " " + stand.getZ());
+                values.add("~ ~");
+                values.add("~");
+                return SuggestionContext.suggest(values, builder);
+            };
+    private static final SuggestionProvider<SuggestionContext> GOTO_Z =
+            (context, builder) -> {
+                List<String> values = new ArrayList<>();
+                BlockPos stand = lookingStand();
+                if (stand != null)
+                    values.add(String.valueOf(stand.getZ()));
+                values.add("~");
+                return SuggestionContext.suggest(values, builder);
+            };
+    private static final SuggestionProvider<SuggestionContext> GOTO_LEVEL =
+            (context, builder) -> {
+                List<String> values = new ArrayList<>();
+                BlockPos stand = lookingStand();
+                if (stand != null)
+                    values.add(String.valueOf(stand.getY()));
+                values.add("~");
+                return SuggestionContext.suggest(values, builder);
+            };
+    private static final SuggestionProvider<SuggestionContext> PLAYERS =
+            (context, builder) -> SuggestionContext.suggest(playerNames(), builder);
     private static final SuggestionProvider<SuggestionContext> TP_Y =
             (context, builder) -> {
                 List<String> values = new ArrayList<>();
@@ -115,10 +146,16 @@ public final class ChatCommandTree {
                         .then(argument("y", TokenArgument.token()).suggests(TP_Y)
                                 .then(argument("z", TokenArgument.token()).suggests(TP_Z).executes(NOOP)))));
 
-        commands.register(literal("goto")
-                .then(argument("player|x|stop", TokenArgument.token()).suggests(GOTO_TARGETS).executes(NOOP)
-                        .then(argument("y|z", TokenArgument.token()).suggests(TP_Y).executes(NOOP)
-                                .then(argument("z", TokenArgument.token()).suggests(TP_Z).executes(NOOP)))));
+        commands.register(literal("goto").executes(NOOP)
+                .then(literal("stop").executes(NOOP))
+                .then(literal("status").executes(NOOP))
+                .then(literal("follow")
+                        .then(argument("player", TokenArgument.token()).suggests(PLAYERS).executes(NOOP)))
+                .then(literal("y")
+                        .then(argument("y", TokenArgument.token()).suggests(GOTO_LEVEL).executes(NOOP)))
+                .then(argument("player|x", TokenArgument.token()).suggests(GOTO_TARGETS).executes(NOOP)
+                        .then(argument("y|z", TokenArgument.token()).suggests(GOTO_Y).executes(NOOP)
+                                .then(argument("z", TokenArgument.token()).suggests(GOTO_Z).executes(NOOP)))));
 
         commands.register(literal("vclip")
                 .then(argument("height", DoubleArgumentType.doubleArg()).executes(NOOP)));
@@ -153,6 +190,24 @@ public final class ChatCommandTree {
         if (minecraft.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK)
             return hit.getBlockPos();
         return null;
+    }
+
+    private static BlockPos lookingStand() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null || !(minecraft.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK)
+            return null;
+
+        BlockPos pos = hit.getBlockPos().relative(hit.getDirection());
+        if (hit.getDirection() == Direction.UP)
+            return pos;
+
+        for (int i = 0; i < 4; i++) {
+            BlockPos below = pos.below();
+            if (!minecraft.level.getBlockState(below).getCollisionShape(minecraft.level, below).isEmpty())
+                break;
+            pos = below;
+        }
+        return pos;
     }
 
     private static Collection<String> playerNames() {

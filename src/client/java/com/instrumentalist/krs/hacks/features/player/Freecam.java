@@ -804,6 +804,10 @@ public class Freecam extends Module {
         );
     }
 
+    public static Vec3 commandOrigin(Vec3 fallback) {
+        return ModuleManager.getModuleState(Freecam.class) && canFly ? camPos : fallback;
+    }
+
     public static float getCamYaw() {
         return camYaw;
     }

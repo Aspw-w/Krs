@@ -58,7 +58,7 @@ public class Nuker extends Module {
     private static final IntValue nukeSpeed = new IntValue("Nuke Speed", 10, 1, 10, () -> !singleBlock.get() && delay.get());
 
     @Setting
-    private static final BooleanValue breakEffects = new BooleanValue("Break Effects", true,
+    private static final BooleanValue breakEffects = new BooleanValue("Additional Particles", false,
             () -> !singleBlock.get() && clickMode.get().equalsIgnoreCase("Break"));
 
     @Setting

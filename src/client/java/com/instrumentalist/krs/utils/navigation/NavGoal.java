@@ -4,11 +4,13 @@ public interface NavGoal {
     double CARDINAL = 4.0D;
     double DIAGONAL = CARDINAL * 1.41421356D;
     double UP = 2.5D;
-    double DOWN = 2.6D;
+    double DOWN = 2.0D;
 
     boolean reached(int x, int y, int z);
 
     double heuristic(int x, int y, int z);
+
+    double distance(double x, double y, double z);
 
     static double horizontal(int dx, int dz) {
         int ax = Math.abs(dx);
@@ -31,6 +33,14 @@ public interface NavGoal {
         public double heuristic(int px, int py, int pz) {
             return horizontal(x - px, z - pz) + vertical(y - py);
         }
+
+        @Override
+        public double distance(double px, double py, double pz) {
+            double dx = x + 0.5D - px;
+            double dy = y - py;
+            double dz = z + 0.5D - pz;
+            return Math.sqrt(dx * dx + dy * dy + dz * dz);
+        }
     }
 
     record Column(int x, int z) implements NavGoal {
@@ -42,6 +52,30 @@ public interface NavGoal {
         @Override
         public double heuristic(int px, int py, int pz) {
             return horizontal(x - px, z - pz);
+        }
+
+        @Override
+        public double distance(double px, double py, double pz) {
+            double dx = x + 0.5D - px;
+            double dz = z + 0.5D - pz;
+            return Math.sqrt(dx * dx + dz * dz);
+        }
+    }
+
+    record Level(int y) implements NavGoal {
+        @Override
+        public boolean reached(int px, int py, int pz) {
+            return py == y;
+        }
+
+        @Override
+        public double heuristic(int px, int py, int pz) {
+            return vertical(y - py);
+        }
+
+        @Override
+        public double distance(double px, double py, double pz) {
+            return Math.abs(y - py);
         }
     }
 
@@ -56,7 +90,21 @@ public interface NavGoal {
 
         @Override
         public double heuristic(int px, int py, int pz) {
-            return horizontal(x - px, z - pz) + vertical(y - py);
+            int dx = x - px;
+            int dz = z - pz;
+            int ax = Math.max(0, Math.abs(dx) - radius);
+            int az = Math.max(0, Math.abs(dz) - radius);
+            int dy = y - py;
+            int ay = Math.abs(dy) <= 1 ? 0 : dy - Integer.signum(dy);
+            return horizontal(ax, az) + vertical(ay);
+        }
+
+        @Override
+        public double distance(double px, double py, double pz) {
+            double dx = x + 0.5D - px;
+            double dy = y - py;
+            double dz = z + 0.5D - pz;
+            return Math.sqrt(dx * dx + dy * dy + dz * dz);
         }
     }
 }

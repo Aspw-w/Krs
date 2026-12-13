@@ -9,6 +9,7 @@ import com.instrumentalist.krs.hacks.ModuleManager;
 import com.instrumentalist.krs.hacks.features.nulling.PluginsDetector;
 import com.instrumentalist.krs.hacks.features.exploit.ServerCrasher;
 import com.instrumentalist.krs.hacks.features.player.ChatCommands;
+import com.instrumentalist.krs.hacks.features.player.Freecam;
 import com.instrumentalist.krs.hacks.features.render.ClickGui;
 import com.instrumentalist.krs.hacks.features.render.Interface;
 import com.instrumentalist.krs.utils.ChatUtil;
@@ -530,7 +531,7 @@ public class ModuleRenderable implements Renderable, IMinecraft {
             showLog(chatMode, "session -> show your current session id");
             showLog(chatMode, "vclip <height> -> teleport up from current position");
             showLog(chatMode, "tp <x> <y> <z> or <player> -> teleport to everywhere");
-            showLog(chatMode, "goto <x> <y> <z> / <x> <z> / <player> / stop -> walk, mine and build to the position like a vanilla player");
+            showLog(chatMode, "goto <x> <y> <z> / <x> <z> / y <y> / <player> / follow <player> / stop -> walk, mine and build to the position like a vanilla player (no args: status)");
             showLog(chatMode, "notify <title> <message> -> show custom notification");
             showLog(chatMode, "server <address> -> dump raw IP, vulns, linked servers, and all lookup data");
         } else if (command.equalsIgnoreCase("server") || command.toLowerCase(Locale.ROOT).startsWith("server ")) {
@@ -672,6 +673,7 @@ public class ModuleRenderable implements Renderable, IMinecraft {
                     if (found) return;
                 } else if (parts.length == 3) {
                     try {
+                        Vec3 origin = Freecam.commandOrigin(mc.player.position());
                         String realX = parts[0];
                         boolean addXFix = false;
                         if (realX.contains("~")) {
@@ -681,7 +683,7 @@ public class ModuleRenderable implements Renderable, IMinecraft {
                             addXFix = true;
                         }
                         double xPos = Double.parseDouble(realX);
-                        if (addXFix) xPos += mc.player.position().x;
+                        if (addXFix) xPos += origin.x;
 
                         String realY = parts[1];
                         boolean addYFix = false;
@@ -692,7 +694,7 @@ public class ModuleRenderable implements Renderable, IMinecraft {
                             addYFix = true;
                         }
                         double yPos = Double.parseDouble(realY);
-                        if (addYFix) yPos += mc.player.position().y;
+                        if (addYFix) yPos += origin.y;
 
                         String realZ = parts[2];
                         boolean addZFix = false;
@@ -703,7 +705,7 @@ public class ModuleRenderable implements Renderable, IMinecraft {
                             addZFix = true;
                         }
                         double zPos = Double.parseDouble(realZ);
-                        if (addZFix) zPos += mc.player.position().z;
+                        if (addZFix) zPos += origin.z;
 
                         ArrayList<Vec3> paths;
                         paths = MainPathFinder.computePath(mc.player.position(), new Vec3(xPos, yPos, zPos));
