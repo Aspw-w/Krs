@@ -237,7 +237,7 @@ public class WatchdogLegacyFly implements FlyEvent {
 
         for (int i = 0; i < 2; i++) {
             if (moveSpeed > 0.25)
-                moveSpeed -= moveSpeed / 249;
+                moveSpeed -= moveSpeed / 229;
         }
 
         if (moveSpeed >= 1.2) {
