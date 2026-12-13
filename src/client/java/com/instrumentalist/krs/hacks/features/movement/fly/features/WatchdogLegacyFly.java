@@ -239,11 +239,7 @@ public class WatchdogLegacyFly implements FlyEvent {
                 moveSpeed -= moveSpeed / 249;
         }
 
-        if (moveSpeed >= 1.35) {
-            TimerUtil.timerSpeed = 1.3f;
-        } else {
-            TimerUtil.timerSpeed = 1.1f;
-        }
+        TimerUtil.timerSpeed = 1.1f;
 
         MovementUtil.strafe((float) moveSpeed);
     }
