@@ -16,7 +16,6 @@ import com.instrumentalist.mixin.oringo.IEntityRenderState;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.entity.ClientAvatarEntity;
-import net.minecraft.client.entity.ClientAvatarState;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
@@ -42,40 +41,6 @@ public abstract class AvatarRendererMixin implements IMinecraft {
         ci.cancel();
         float bodyYaw = krs$getCapeBodyYaw(avatar, tickDelta, avatar.yBodyRotO + (avatar.yBodyRot - avatar.yBodyRotO) * tickDelta);
         LegacyRenderer.applyCape(state, avatar, clientAvatar.avatarState(), tickDelta, bodyYaw);
-    }
-
-    @Inject(method = "extractCapeState", at = @At("HEAD"), cancellable = true)
-    private static void capeModifier(Avatar avatar, AvatarRenderState state, float tickDelta, CallbackInfo ci) {
-        if (avatar instanceof LocalPlayer player && ModuleManager.getModuleState(Capes.class) && Capes.oldCapeMovement.get()) {
-            ci.cancel();
-
-            ClientAvatarState avatarState = player.avatarState();
-            double d0 = avatarState.getInterpolatedCloakX(tickDelta)
-                    - Mth.lerp((double)tickDelta, player.xo, player.getX());
-            double d1 = avatarState.getInterpolatedCloakY(tickDelta)
-                    - Mth.lerp((double)tickDelta, player.yo, player.getY());
-            double d2 = avatarState.getInterpolatedCloakZ(tickDelta)
-                    - Mth.lerp((double)tickDelta, player.zo, player.getZ());
-
-            float angle = krs$getCapeBodyYaw(player, tickDelta, Mth.rotLerp(tickDelta, player.yBodyRotO, player.yBodyRot));
-            double sin = Mth.sin(angle * ((float)Math.PI / 180F));
-            double cos = -Mth.cos(angle * ((float)Math.PI / 180F));
-
-            state.capeFlap = (float)d1 * 10.0F;
-            state.capeFlap = Math.clamp(state.capeFlap, -6.0F, 32.0F);
-
-            state.capeLean = (float)(d0 * sin + d2 * cos) * 100.0F;
-            if (state.capeLean < 0.0F) {
-                state.capeLean = 0.0F;
-            }
-            state.capeLean = Math.clamp(state.capeLean, 0.0F, 180.0F);
-
-            state.capeLean2 = (float)(d0 * cos - d2 * sin) * 100.0F;
-
-            float walkBob  = avatarState.getInterpolatedBob(tickDelta);
-            float cameraBt = avatarState.getInterpolatedWalkDistance(tickDelta);
-            state.capeFlap += Mth.sin(cameraBt * 6.0F) * 32.0F * walkBob;
-        }
     }
 
     @ModifyExpressionValue(

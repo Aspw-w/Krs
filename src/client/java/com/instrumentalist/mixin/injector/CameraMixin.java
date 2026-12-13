@@ -134,10 +134,7 @@ public abstract class CameraMixin implements IMinecraft {
         }
 
         detached = true;
-        if (LegacyRenderer.isCameraActive() && !Float.isNaN(LegacyRenderer.eyeHeight(entity)))
-            setPosition(entity.getPosition(partialTicks).add(0.0D, Mth.lerp(partialTicks, this.eyeHeightOld, this.eyeHeight), 0.0D));
-        else
-            setPosition(entity.getEyePosition(partialTicks));
+        setPosition(entity.getPosition(partialTicks).add(0.0D, Mth.lerp(partialTicks, this.eyeHeightOld, this.eyeHeight), 0.0D));
         setRotation(yaw, pitch);
         move(-getMaxZoom(krs$thirdPersonDistance()), 0.0F, 0.0F);
     }

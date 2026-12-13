@@ -21,9 +21,6 @@ public class Capes extends Module {
     @Setting
     public static final BooleanValue enchantmentGlint = new BooleanValue("Enchantment Glint", true);
 
-    @Setting
-    public static final BooleanValue oldCapeMovement = new BooleanValue("1.8 Cape Movement", true);
-
     private static final ClientAsset.Texture CUSTOM_CAPE = new ClientAsset.ResourceTexture(
             Identifier.fromNamespaceAndPath("krs", "cape"),
             Identifier.fromNamespaceAndPath("krs", "cape.png")
