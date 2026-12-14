@@ -268,13 +268,6 @@ public class ConfigManager implements IMinecraft {
         return developerFeatures;
     }
 
-    public void setDeveloperFeatures(boolean enabled) {
-        developerFeatures = enabled;
-        if (!enabled)
-            ModuleManager.disableDeveloperModules();
-        saveClientJS();
-    }
-
     public static boolean isToggleSoundsEnabled() {
         return toggleSounds;
     }

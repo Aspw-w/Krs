@@ -165,24 +165,6 @@ public class ModuleManager implements EventListener {
         Interface.reloadSortedModules();
     }
 
-    public static synchronized void disableDeveloperModules() {
-        boolean changed = false;
-        for (Module module : allModules) {
-            if (module.moduleCategory != ModuleCategory.Dev || !module.tempEnabled)
-                continue;
-            try {
-                module.setState(false);
-                changed = true;
-            } catch (RuntimeException | Error failure) {
-                System.err.println("Failed to disable module: " + module.moduleName);
-                failure.printStackTrace(System.err);
-            }
-        }
-
-        if (changed)
-            Interface.reloadSortedModules();
-    }
-
     public static List<Field> getSettings(Object module) {
         if (module == null) return Collections.emptyList();
         return settingsCache.computeIfAbsent(module.getClass(), ModuleManager::collectSettings);

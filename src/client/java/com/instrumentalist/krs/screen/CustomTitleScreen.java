@@ -49,19 +49,18 @@ public class CustomTitleScreen extends Screen implements IMinecraft {
     private static final Color IDLE_LINE = NanoVGTheme.muted(200);
     private static final Color HOVER_TEXT = NanoVGTheme.TEXT;
     private static final Color IDLE_TEXT = NanoVGTheme.text(200);
-    private static final float DEVELOPER_TOGGLE_WIDTH = 196f;
-    private static final float DEVELOPER_TOGGLE_HEIGHT = 26f;
-    private static final float DEVELOPER_TOGGLE_Y = 84f;
-    private static final float DEVELOPER_SWITCH_WIDTH = 28f;
-    private static final float DEVELOPER_SWITCH_HEIGHT = 14f;
+    private static final float MENU_TOGGLE_WIDTH = 196f;
+    private static final float MENU_TOGGLE_HEIGHT = 26f;
+    private static final float MENU_TOGGLE_Y = 84f;
+    private static final float MENU_SWITCH_WIDTH = 28f;
+    private static final float MENU_SWITCH_HEIGHT = 14f;
     private static final String RELEASES_URL = "https://github.com/Aspw-w/Krs/releases";
 
     private boolean musicVolumeSliderDragging;
     private boolean musicVolumeDirty;
     private float musicSliderGrab;
     private long lastMusicSliderNanos;
-    private final MenuToggle developerToggle = new MenuToggle("Developer Features", DEVELOPER_TOGGLE_Y);
-    private final MenuToggle toggleSoundsToggle = new MenuToggle("Toggle Sounds", DEVELOPER_TOGGLE_Y + DEVELOPER_TOGGLE_HEIGHT);
+    private final MenuToggle toggleSoundsToggle = new MenuToggle("Toggle Sounds", MENU_TOGGLE_Y);
 
     private final MenuButton singlePlayerButton = new MenuButton("Single Player");
     private final MenuButton multiPlayerButton = new MenuButton("Multi Player");
@@ -238,7 +237,7 @@ public class CustomTitleScreen extends Screen implements IMinecraft {
     }
 
     private void renderMenuToggle(NVGU vg, MenuToggle toggle, boolean enabled, float centerX) {
-        float x = centerX - DEVELOPER_TOGGLE_WIDTH / 2f;
+        float x = centerX - MENU_TOGGLE_WIDTH / 2f;
         float y = toggle.y;
         if (toggle.progress < 0f)
             toggle.progress = enabled ? 1f : 0f;
@@ -249,24 +248,24 @@ public class CustomTitleScreen extends Screen implements IMinecraft {
         toggle.grab += (grabTarget - toggle.grab) * (toggle.pressed ? 0.38f : 0.11f);
         float grab = toggle.grab;
 
-        float switchX = getDeveloperSwitchX(centerX);
+        float switchX = getMenuSwitchX(centerX);
         float switchY = getToggleSwitchY(toggle);
-        float switchRadius = DEVELOPER_SWITCH_HEIGHT / 2f;
-        float knobBase = DEVELOPER_SWITCH_HEIGHT * 0.74f;
+        float switchRadius = MENU_SWITCH_HEIGHT / 2f;
+        float knobBase = MENU_SWITCH_HEIGHT * 0.74f;
         float knobWidth = knobBase * (1f + 0.38f * grab);
         float knobHeight = knobBase * (1f - 0.28f * grab);
-        float knobCenterX = switchX + switchRadius + (DEVELOPER_SWITCH_WIDTH - DEVELOPER_SWITCH_HEIGHT) * progress;
+        float knobCenterX = switchX + switchRadius + (MENU_SWITCH_WIDTH - MENU_SWITCH_HEIGHT) * progress;
         float knobX = knobCenterX - knobWidth / 2f;
         float knobY = switchY + switchRadius - knobHeight / 2f;
         float knobRadius = Math.min(knobWidth, knobHeight) / 2f;
 
-        NVGFonts.INTER_MEDIUM.drawText(toggle.label, x + 12f, y + DEVELOPER_TOGGLE_HEIGHT / 2f, 13f, Color.WHITE, Alignment.LEFT_MIDDLE, true);
+        NVGFonts.INTER_MEDIUM.drawText(toggle.label, x + 12f, y + MENU_TOGGLE_HEIGHT / 2f, 13f, Color.WHITE, Alignment.LEFT_MIDDLE, true);
 
         vg.beginEffectBatch();
-        NanoVGTheme.renderControlEffects(vg, switchX, switchY, DEVELOPER_SWITCH_WIDTH, DEVELOPER_SWITCH_HEIGHT, switchRadius, 1f, 0.04f * progress);
+        NanoVGTheme.renderControlEffects(vg, switchX, switchY, MENU_SWITCH_WIDTH, MENU_SWITCH_HEIGHT, switchRadius, 1f, 0.04f * progress);
         NanoVGTheme.renderControlEffects(vg, knobX, knobY, knobWidth, knobHeight, knobRadius, 1f);
         vg.flushEffectBatch();
-        vg.roundedRectangle(switchX, switchY, DEVELOPER_SWITCH_WIDTH, DEVELOPER_SWITCH_HEIGHT, switchRadius, mix(NanoVGTheme.CONTROL_TRACK, NanoVGTheme.switchOn(240), progress));
+        vg.roundedRectangle(switchX, switchY, MENU_SWITCH_WIDTH, MENU_SWITCH_HEIGHT, switchRadius, mix(NanoVGTheme.CONTROL_TRACK, NanoVGTheme.switchOn(240), progress));
         vg.roundedRectangle(knobX, knobY, knobWidth, knobHeight, knobRadius, mix(NanoVGTheme.KNOB_FILL, NanoVGTheme.KNOB_ON_FILL, progress));
     }
 
@@ -282,15 +281,15 @@ public class CustomTitleScreen extends Screen implements IMinecraft {
 
     private boolean isMenuToggleHovered(MenuToggle toggle, double mouseX, double mouseY) {
         float centerX = NanoVGManager.getScaledScreenWidth() / 2f;
-        return isHovered(mouseX, mouseY, getDeveloperSwitchX(centerX), getToggleSwitchY(toggle), DEVELOPER_SWITCH_WIDTH, DEVELOPER_SWITCH_HEIGHT);
+        return isHovered(mouseX, mouseY, getMenuSwitchX(centerX), getToggleSwitchY(toggle), MENU_SWITCH_WIDTH, MENU_SWITCH_HEIGHT);
     }
 
-    private static float getDeveloperSwitchX(float centerX) {
-        return centerX + DEVELOPER_TOGGLE_WIDTH / 2f - 10f - DEVELOPER_SWITCH_WIDTH;
+    private static float getMenuSwitchX(float centerX) {
+        return centerX + MENU_TOGGLE_WIDTH / 2f - 10f - MENU_SWITCH_WIDTH;
     }
 
     private static float getToggleSwitchY(MenuToggle toggle) {
-        return toggle.y + (DEVELOPER_TOGGLE_HEIGHT - DEVELOPER_SWITCH_HEIGHT) / 2f;
+        return toggle.y + (MENU_TOGGLE_HEIGHT - MENU_SWITCH_HEIGHT) / 2f;
     }
 
     private float updateMusicSliderGrab() {
@@ -307,7 +306,7 @@ public class CustomTitleScreen extends Screen implements IMinecraft {
         if (isMinecraftMouseBlocked())
             return CursorType.DEFAULT;
 
-        if (musicVolumeSliderDragging || isMusicSliderHovered(mouseX, mouseY) || isMenuToggleHovered(developerToggle, mouseX, mouseY) || isMenuToggleHovered(toggleSoundsToggle, mouseX, mouseY))
+        if (musicVolumeSliderDragging || isMusicSliderHovered(mouseX, mouseY) || isMenuToggleHovered(toggleSoundsToggle, mouseX, mouseY))
             return CursorTypes.POINTING_HAND;
 
         for (MenuButton button : getVisibleMenuButtons()) {
@@ -460,7 +459,6 @@ public class CustomTitleScreen extends Screen implements IMinecraft {
             NVGFonts.INTER_MEDIUM.drawText(getCurrentTime(), screenWidth - 10f, 10f, 22f, Color.WHITE, Alignment.RIGHT_TOP, true);
             NVGFonts.INTER.drawText("Currently Logged Into: " + mc.getUser().getName(), centerX, 20f, 21f, Color.WHITE, Alignment.CENTER_TOP, true);
             renderMusicVolumeSlider(vg, centerX, mouseX, mouseY);
-            renderMenuToggle(vg, developerToggle, ConfigManager.isDeveloperFeaturesEnabled(), centerX);
             renderMenuToggle(vg, toggleSoundsToggle, ConfigManager.isToggleSoundsEnabled(), centerX);
 
             for (int i = 0; i < visibleMenuButtons.size(); i++)
@@ -498,13 +496,6 @@ public class CustomTitleScreen extends Screen implements IMinecraft {
             if (isMusicSliderHovered(mouseX, mouseY)) {
                 musicVolumeSliderDragging = true;
                 updateMainMenuMusicVolumeFromMouse(mouseX, true);
-                return true;
-            }
-
-            if (isMenuToggleHovered(developerToggle, mouseX, mouseY)) {
-                developerToggle.pressed = true;
-                if (Client.configManager != null)
-                    Client.configManager.setDeveloperFeatures(!ConfigManager.isDeveloperFeaturesEnabled());
                 return true;
             }
 
@@ -575,7 +566,6 @@ public class CustomTitleScreen extends Screen implements IMinecraft {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        developerToggle.pressed = false;
         toggleSoundsToggle.pressed = false;
         if (musicVolumeSliderDragging && event.button() == Keys.MOUSE_BUTTON_LEFT) {
             updateMainMenuMusicVolumeFromMouse(event.x(), true);
