@@ -240,6 +240,24 @@ public abstract class FirstPersonHandsAndItemsRendererMixin implements IMinecraf
     }
 
     @Unique
+    private void applyAvatarItem(PoseStack matrices, HumanoidArm arm, float equipProgress, float swingProgress) {
+        int direction = arm == HumanoidArm.RIGHT ? 1 : -1;
+        float realEquipProgress = Camera.shouldSkipEquipAnimation() ? 0.0F : equipProgress;
+
+        matrices.translate(direction * 0.56F, -0.52F, -0.71999997F);
+        matrices.translate(0.0F, realEquipProgress * -0.6F, 0.0F);
+        this.applyCustomItemPosition(matrices, arm);
+        matrices.translate(direction * -0.1F, 0.08F, 0.0F);
+        matrices.rotate(Axis.YP.rotationDegrees(direction * 45.0F));
+        float swingYaw = Mth.sin(swingProgress * swingProgress * (float) Math.PI);
+        float swing = Mth.sin(Mth.sqrt(swingProgress) * (float) Math.PI);
+        matrices.rotate(Axis.YP.rotationDegrees(direction * swingYaw * -20.0F));
+        matrices.rotate(Axis.ZP.rotationDegrees(direction * swing * -20.0F));
+        matrices.rotate(Axis.XP.rotationDegrees(swing * -40.0F));
+        matrices.scale(0.4F, 0.4F, 0.4F);
+    }
+
+    @Unique
     private void applyLegacyScreenCorrection(PoseStack matrices, HumanoidArm arm) {
         int direction = arm == HumanoidArm.RIGHT ? 1 : -1;
         float pivotX = 0.1257F;
@@ -441,6 +459,26 @@ public abstract class FirstPersonHandsAndItemsRendererMixin implements IMinecraf
 
                 this.applyMirroredAxisRotation(matrices, arm, -swing * 65.0F / 2.0F, swing / 2.0F, 1.0F, 4.0F);
                 this.applyMirroredAxisRotation(matrices, arm, -swing * 60.0F, 1.0F, swing / 3.0F, 0.0F);
+
+                this.applyBlockTransformation(matrices, arm);
+            }
+
+            case "sigma" -> {
+                float swingSquared = Mth.sin(swingProgress * swingProgress * (float) Math.PI);
+                boolean sneaking = mc.player != null && mc.player.isShiftKeyDown();
+
+                this.applyFirstPersonItem(matrices, arm, equipProgress * 0.5F, 0.0F);
+
+                this.applyMirroredAxisRotation(matrices, arm, -swingSquared * 55.0F / 2.0F, -8.0F, -0.0F, 9.0F);
+                this.applyMirroredAxisRotation(matrices, arm, -swingSquared * 45.0F, 1.0F, swingSquared / 2.0F, -0.0F);
+
+                this.applyBlockTransformation(matrices, arm);
+
+                matrices.translate((arm == HumanoidArm.RIGHT ? 1 : -1) * 0.2F, sneaking ? 0.2F : 0.1F, 0.7F);
+            }
+
+            case "avatar" -> {
+                this.applyAvatarItem(matrices, arm, equipProgress, swingProgress);
 
                 this.applyBlockTransformation(matrices, arm);
             }
