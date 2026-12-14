@@ -6,6 +6,7 @@ import com.instrumentalist.krs.Client;
 import com.instrumentalist.krs.events.features.BlockEdgeEvent;
 import com.instrumentalist.krs.events.features.UpdateEvent;
 import com.instrumentalist.krs.hacks.features.combat.Reach;
+import com.instrumentalist.krs.hacks.features.dev.DevFeatures;
 import com.instrumentalist.krs.hacks.features.exploit.Teleportation;
 import com.instrumentalist.krs.hacks.features.movement.MovementFix;
 import com.instrumentalist.krs.hacks.features.world.AlwaysRiptide;
@@ -163,7 +164,8 @@ public abstract class PlayerMixin implements IMinecraft {
 
     @ModifyReturnValue(method = "getDesiredPose", at = @At("RETURN"))
     private Pose riptidePoseHook(Pose original) {
-        return AlwaysRiptide.hookDesiredPose(original, (Player) (Object) this);
+        Player player = (Player) (Object) this;
+        return DevFeatures.modifyDesiredPose(player, AlwaysRiptide.hookDesiredPose(original, player));
     }
 
     @ModifyReturnValue(method = "blockInteractionRange", at = @At("RETURN"))

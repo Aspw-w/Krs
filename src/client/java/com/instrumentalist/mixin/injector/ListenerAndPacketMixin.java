@@ -3,6 +3,7 @@ package com.instrumentalist.mixin.injector;
 import com.instrumentalist.krs.Client;
 import com.instrumentalist.krs.events.EventManager;
 import com.instrumentalist.krs.events.features.ReceivedPacketEvent;
+import com.instrumentalist.krs.hacks.features.dev.DevFeatures;
 import com.mojang.logging.LogUtils;
 import net.minecraft.network.ClientboundPacketListener;
 import net.minecraft.network.PacketListener;
@@ -60,6 +61,19 @@ public abstract class ListenerAndPacketMixin {
             ci.cancel();
     }
 
+    @Inject(
+            method = "handle",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/network/protocol/Packet;handle(Lnet/minecraft/network/PacketListener;)V",
+                    shift = At.Shift.AFTER
+            )
+    )
+    private void krs$afterPacketHandled(CallbackInfo ci) {
+        if (listener instanceof ClientboundPacketListener)
+            DevFeatures.afterPacketHandled(packet);
+    }
+
     @Unique
     private static boolean handlePacket(Packet<?> packet, PacketListener listener, EventManager eventManager,
                                         int depth, int[] remainingPacketBudget) {
@@ -86,8 +100,10 @@ public abstract class ListenerAndPacketMixin {
 
         ReceivedPacketEvent event = new ReceivedPacketEvent(packet);
         eventManager.call(event);
-        if (!event.isCancelled())
+        if (!event.isCancelled()) {
             invokePacketHandler(packet, listener);
+            DevFeatures.afterPacketHandled(packet);
+        }
         return true;
     }
 

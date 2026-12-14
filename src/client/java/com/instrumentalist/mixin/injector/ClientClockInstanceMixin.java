@@ -1,5 +1,6 @@
 package com.instrumentalist.mixin.injector;
 
+import com.instrumentalist.krs.hacks.features.dev.DevFeatures;
 import com.instrumentalist.krs.hacks.features.render.WorldTime;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.client.ClientClockManager;
@@ -16,6 +17,6 @@ public abstract class ClientClockInstanceMixin {
     @ModifyReturnValue(at = @At("RETURN"), method = "totalTicks")
     private long worldTimeHook(long original) {
         Long timeTicks = WorldTime.getActiveTimeTicks();
-        return timeTicks != null ? timeTicks : original;
+        return DevFeatures.modifyClockTime(timeTicks != null ? timeTicks : original);
     }
 }

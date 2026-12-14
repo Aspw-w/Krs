@@ -31,6 +31,7 @@
     "ChatScreenMixin",
     "ClientAvatarStateMixin",
     "ClientClockInstanceMixin",
+    "ClientLevelDataMixin",
     "ClientLevelAccessor",
     "ClientLevelMixin",
     "ClientPacketListenerMixin",

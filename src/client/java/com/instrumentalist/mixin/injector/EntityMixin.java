@@ -4,6 +4,7 @@ import com.instrumentalist.krs.utils.IMinecraft;
 import com.instrumentalist.krs.hacks.ModuleManager;
 import com.instrumentalist.krs.hacks.features.combat.Reach;
 import com.instrumentalist.krs.hacks.features.combat.TargetStrafe;
+import com.instrumentalist.krs.hacks.features.dev.DevFeatures;
 import com.instrumentalist.krs.hacks.features.movement.EntityControl;
 import com.instrumentalist.krs.hacks.features.movement.MovementFix;
 import com.instrumentalist.krs.hacks.features.world.NoBlockEffects;
@@ -144,6 +145,11 @@ public abstract class EntityMixin implements IMinecraft {
     @ModifyReturnValue(method = "getControllingPassenger", at = @At("RETURN"))
     private LivingEntity entityControlPassengerHook(LivingEntity original) {
         return EntityControl.hookControllingPassenger(original, (Entity) (Object) this);
+    }
+
+    @ModifyReturnValue(method = "isCurrentlyGlowing", at = @At("RETURN"))
+    private boolean krs$devFeaturesGlowHook(boolean original) {
+        return DevFeatures.modifyGlowing((Entity) (Object) this, original);
     }
 
     @ModifyArgs(method = "push(Lnet/minecraft/world/entity/Entity;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;push(DDD)V"))
