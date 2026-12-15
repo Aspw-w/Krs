@@ -122,6 +122,12 @@ public abstract class LivingEntityMixin extends EntityMixin implements ILegacySw
         return LegacyRenderer.callWithoutSwing(() -> original.call(instance, hand, animation, sendToSwingingEntity));
     }
 
+    @Override
+    public void krs$restartLegacySwing() {
+        this.krs$swingProgressTicks = -1;
+        this.krs$isSwingInProgress = true;
+    }
+
     @Unique
     private void krs$startLegacySwing(LivingEntity self) {
         if (!this.krs$isSwingInProgress || this.krs$swingProgressTicks >= LegacyRenderer.armSwingAnimationEnd(self) / 2 || this.krs$swingProgressTicks <= -1.0F) {

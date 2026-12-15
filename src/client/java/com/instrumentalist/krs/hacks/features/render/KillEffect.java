@@ -8,10 +8,12 @@ import com.instrumentalist.krs.hacks.Module;
 import com.instrumentalist.krs.hacks.ModuleCategory;
 import com.instrumentalist.krs.hacks.ModuleManager;
 import com.instrumentalist.krs.hacks.features.combat.KillAura;
+import com.instrumentalist.krs.utils.math.TimerUtil;
 import com.instrumentalist.krs.utils.value.BooleanValue;
 import com.instrumentalist.mixin.injector.LivingEntityAccessor;
 import com.instrumentalist.mixin.injector.SwingStateAccessor;
 import com.instrumentalist.mixin.oringo.ILegacyHeldItems;
+import com.instrumentalist.mixin.oringo.ILegacySwing;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
@@ -40,6 +42,9 @@ public class KillEffect extends Module {
     private static final BooleanValue killSwing = new BooleanValue("Kill Swing", true);
 
     private static final AtomicInteger NEXT_CLIENT_ENTITY_ID = new AtomicInteger(-1);
+    private static final float KILL_SWING_DELAY_TICKS = 0.0f;
+    private boolean killSwingPending;
+    private float killSwingDelay;
     private final Map<UUID, TrackedTarget> trackedTargets = new HashMap<>();
     private final Map<Integer, UUID> trackedEntityIds = new HashMap<>();
 
@@ -49,6 +54,7 @@ public class KillEffect extends Module {
 
     @Override
     public void onDisable() {
+        killSwingPending = false;
         clearTrackedTargets();
     }
 
@@ -58,6 +64,7 @@ public class KillEffect extends Module {
 
     @Override
     public void onWorld(WorldEvent event) {
+        killSwingPending = false;
         clearTrackedTargets();
     }
 
@@ -115,8 +122,17 @@ public class KillEffect extends Module {
     @Override
     public void onTick(TickEvent event) {
         if (mc.player == null || mc.level == null) {
+            killSwingPending = false;
             clearTrackedTargets();
             return;
+        }
+
+        if (killSwingPending) {
+            killSwingDelay -= TimerUtil.realTickStep();
+            if (killSwingDelay <= 0.0f) {
+                killSwingPending = false;
+                playKillSwing();
+            }
         }
 
         Iterator<Map.Entry<UUID, TrackedTarget>> iterator = trackedTargets.entrySet().iterator();
@@ -152,16 +168,18 @@ public class KillEffect extends Module {
         if (lightning.get())
             spawnLightning(position);
 
-        if (killSwing.get())
-            playKillSwing();
+        if (killSwing.get()) {
+            if (KILL_SWING_DELAY_TICKS <= 0.0f) {
+                killSwingPending = false;
+                playKillSwing();
+            } else {
+                killSwingDelay = KILL_SWING_DELAY_TICKS;
+                killSwingPending = true;
+            }
+        }
     }
 
     private void playKillSwing() {
-        if (!mc.isSameThread()) {
-            mc.execute(this::playKillSwing);
-            return;
-        }
-
         LocalPlayer player = mc.player;
         if (player == null || !ModuleManager.getModuleState(KillAura.class) || !mc.options.getCameraType().isFirstPerson())
             return;
@@ -169,6 +187,7 @@ public class KillEffect extends Module {
         SwingAnimation animation = player.getMainHandItem().getAttackAnimation();
         int duration = ((LivingEntityAccessor) player).krs$invokeGetModifiedSwingDuration(animation);
         ((SwingStateAccessor) ((LivingEntityAccessor) player).krs$getSwingState()).krs$invokeStart(InteractionHand.MAIN_HAND, animation, duration);
+        ((ILegacySwing) player).krs$restartLegacySwing();
         ((ILegacyHeldItems) player.firstPersonHandsAndItems()).krs$restartMainHandEquip();
     }
 
