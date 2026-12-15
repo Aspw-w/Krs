@@ -34,10 +34,10 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
-public class Reporter extends Module {
+public class ReportAbuse extends Module {
 
-    public Reporter() {
-        super("Reporter", ModuleCategory.World, Keys.KEY_UNKNOWN, false, true);
+    public ReportAbuse() {
+        super("Report Abuse", ModuleCategory.World, Keys.KEY_UNKNOWN, false, true);
     }
 
     @Setting
