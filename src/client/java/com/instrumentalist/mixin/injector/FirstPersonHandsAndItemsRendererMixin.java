@@ -437,6 +437,7 @@ public abstract class FirstPersonHandsAndItemsRendererMixin implements IMinecraf
             }
 
             case "swank" -> {
+                matrices.translate(0.0F, 0.08F, 0.0F);
                 this.applyFirstPersonItem(matrices, arm, equipProgress / 2.5F, swingProgress);
 
                 this.applyMirroredAxisRotation(matrices, arm, swing * 30.0F / 2.0F, -swing, 0.0F, 9.0F);
@@ -446,7 +447,6 @@ public abstract class FirstPersonHandsAndItemsRendererMixin implements IMinecraf
             }
 
             case "swonk" -> {
-                matrices.translate(0.0F, 0.1F, 0.0F);
                 this.applyFirstPersonItem(matrices, arm, equipProgress / 1.7F, 0.0F);
 
                 this.applyMirroredAxisRotation(matrices, arm, -swing * -30.0F / 2.0F, swing / 2.0F, 1.0F, 4.0F);
