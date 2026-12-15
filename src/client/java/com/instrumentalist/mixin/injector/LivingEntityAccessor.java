@@ -1,6 +1,7 @@
 package com.instrumentalist.mixin.injector;
 
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.component.SwingAnimation;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.gen.Invoker;
@@ -21,4 +22,7 @@ public interface LivingEntityAccessor {
 
     @Invoker("setLivingEntityFlag")
     void krs$invokeSetLivingEntityFlag(int flag, boolean value);
+
+    @Invoker("getModifiedSwingDuration")
+    int krs$invokeGetModifiedSwingDuration(SwingAnimation animation);
 }

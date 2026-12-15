@@ -150,6 +150,57 @@ public abstract class FirstPersonHandsAndItemsMixin implements ILegacyHeldItems 
             this.mainHandItem = mainHandTarget;
     }
 
+    @Unique
+    private static final float KRS$EQUIP_RESTART_DELAY_TICKS = 1.0F;
+
+    @Unique
+    private boolean krs$forcedEquipDip;
+
+    @Unique
+    private boolean krs$equipRestartPending;
+
+    @Unique
+    private float krs$equipRestartDelay;
+
+    @Override
+    public void krs$restartMainHandEquip() {
+        this.krs$equipRestartDelay = KRS$EQUIP_RESTART_DELAY_TICKS;
+        this.krs$equipRestartPending = true;
+    }
+
+    @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
+    private void krs$forcedEquipDipHook(LocalPlayer player, CallbackInfo ci) {
+        if (player == null) return;
+
+        if (this.krs$equipRestartPending)
+            this.krs$equipRestartDelay -= TimerUtil.realTickStep();
+
+        if (this.krs$equipRestartPending && this.krs$equipRestartDelay <= 0.0F) {
+            this.krs$equipRestartPending = false;
+            this.krs$forcedEquipDip = true;
+            ci.cancel();
+            PlayerUtil.INSTANCE.tickSpoofRelease();
+            updateOffhandHeldItems(player);
+            this.mainHandHeight = 1.0F;
+            this.oMainHandHeight = 1.0F;
+            return;
+        }
+
+        if (!this.krs$forcedEquipDip) return;
+
+        ci.cancel();
+        PlayerUtil.INSTANCE.tickSpoofRelease();
+        updateOffhandHeldItems(player);
+
+        this.oMainHandHeight = this.mainHandHeight;
+        this.mainHandHeight = Math.max(this.mainHandHeight - krs$equipStep(), 0.0F);
+
+        if (this.mainHandHeight < 0.1F) {
+            this.mainHandItem = getMainHandTarget(player);
+            this.krs$forcedEquipDip = false;
+        }
+    }
+
     @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
     private void firstPersonItemSpoofHook(LocalPlayer player, CallbackInfo ci) {
         PlayerUtil.INSTANCE.tickSpoofRelease();

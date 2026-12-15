@@ -6,14 +6,23 @@ import com.instrumentalist.krs.events.features.TickEvent;
 import com.instrumentalist.krs.events.features.WorldEvent;
 import com.instrumentalist.krs.hacks.Module;
 import com.instrumentalist.krs.hacks.ModuleCategory;
+import com.instrumentalist.krs.hacks.ModuleManager;
+import com.instrumentalist.krs.hacks.features.combat.KillAura;
+import com.instrumentalist.krs.utils.value.BooleanValue;
+import com.instrumentalist.mixin.injector.LivingEntityAccessor;
+import com.instrumentalist.mixin.injector.SwingStateAccessor;
+import com.instrumentalist.mixin.oringo.ILegacyHeldItems;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.world.phys.Vec3;
 import com.instrumentalist.krs.utils.input.Keys;
 
@@ -24,6 +33,12 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class KillEffect extends Module {
+    @Setting
+    private static final BooleanValue lightning = new BooleanValue("Lightning", true);
+
+    @Setting
+    private static final BooleanValue killSwing = new BooleanValue("Kill Swing", true);
+
     private static final AtomicInteger NEXT_CLIENT_ENTITY_ID = new AtomicInteger(-1);
     private final Map<UUID, TrackedTarget> trackedTargets = new HashMap<>();
     private final Map<Integer, UUID> trackedEntityIds = new HashMap<>();
@@ -81,7 +96,7 @@ public class KillEffect extends Module {
 
             TrackedTarget trackedTarget = removeTrackedTarget(livingEntity.getUUID());
             if (trackedTarget != null)
-                spawnLightning(trackedTarget.currentPosition());
+                onKilled(trackedTarget.currentPosition());
         } else if (packet instanceof ClientboundRemoveEntitiesPacket removeEntitiesPacket) {
             for (int entityId : removeEntitiesPacket.entityIds()) {
                 TrackedTarget trackedTarget = removeTrackedTarget(entityId);
@@ -92,7 +107,7 @@ public class KillEffect extends Module {
                     trackedTarget.lastPosition = removedEntity.position();
 
                 if (trackedTarget.trackedTicks <= 60)
-                    spawnLightning(trackedTarget.currentPosition());
+                    onKilled(trackedTarget.currentPosition());
             }
         }
     }
@@ -113,7 +128,7 @@ public class KillEffect extends Module {
                 trackedTarget.lastPosition = entity.position();
 
             if (isKilled(entity)) {
-                spawnLightning(trackedTarget.currentPosition());
+                onKilled(trackedTarget.currentPosition());
                 iterator.remove();
                 trackedEntityIds.remove(trackedTarget.entityId);
                 continue;
@@ -131,6 +146,30 @@ public class KillEffect extends Module {
         return entity.isDeadOrDying()
                 || entity.getHealth() <= 0.0f
                 || entity.getRemovalReason() == Entity.RemovalReason.KILLED;
+    }
+
+    private void onKilled(Vec3 position) {
+        if (lightning.get())
+            spawnLightning(position);
+
+        if (killSwing.get())
+            playKillSwing();
+    }
+
+    private void playKillSwing() {
+        if (!mc.isSameThread()) {
+            mc.execute(this::playKillSwing);
+            return;
+        }
+
+        LocalPlayer player = mc.player;
+        if (player == null || !ModuleManager.getModuleState(KillAura.class) || !mc.options.getCameraType().isFirstPerson())
+            return;
+
+        SwingAnimation animation = player.getMainHandItem().getAttackAnimation();
+        int duration = ((LivingEntityAccessor) player).krs$invokeGetModifiedSwingDuration(animation);
+        ((SwingStateAccessor) ((LivingEntityAccessor) player).krs$getSwingState()).krs$invokeStart(InteractionHand.MAIN_HAND, animation, duration);
+        ((ILegacyHeldItems) player.firstPersonHandsAndItems()).krs$restartMainHandEquip();
     }
 
     private void spawnLightning(Vec3 position) {

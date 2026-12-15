@@ -409,7 +409,7 @@ public abstract class FirstPersonHandsAndItemsRendererMixin implements IMinecraf
 
         switch (OldHitting.mode.get().toLowerCase(Locale.ROOT)) {
             case "push" -> {
-                this.applyFirstPersonItem(matrices, arm, equipProgress / 2.0F, 0.0F);
+                this.applyFirstPersonItem(matrices, arm, equipProgress / 2.5F, 0.0F);
 
                 this.applyMirroredAxisRotation(matrices, arm, -swing * 40.0F / 2.0F, swing / 2.0F, 1.0F, 4.0F);
                 this.applyMirroredAxisRotation(matrices, arm, -swing * 30.0F, 1.0F, swing / 3.0F, 0.0F);
@@ -427,6 +427,7 @@ public abstract class FirstPersonHandsAndItemsRendererMixin implements IMinecraf
             }
 
             case "swang" -> {
+                matrices.translate(0.0F, 0.1F, 0.0F);
                 this.applyFirstPersonItem(matrices, arm, equipProgress / 1.7F, 0.0F);
 
                 this.applyMirroredAxisRotation(matrices, arm, -swing * 74.0F / 2.0F, swing / 2.0F, 1.0F, 4.0F);
@@ -436,7 +437,7 @@ public abstract class FirstPersonHandsAndItemsRendererMixin implements IMinecraf
             }
 
             case "swank" -> {
-                this.applyFirstPersonItem(matrices, arm, equipProgress / 2.0F, swingProgress);
+                this.applyFirstPersonItem(matrices, arm, equipProgress / 2.5F, swingProgress);
 
                 this.applyMirroredAxisRotation(matrices, arm, swing * 30.0F / 2.0F, -swing, 0.0F, 9.0F);
                 this.applyMirroredAxisRotation(matrices, arm, swing * 40.0F, 1.0F, -swing / 2.0F, 0.0F);
@@ -445,7 +446,8 @@ public abstract class FirstPersonHandsAndItemsRendererMixin implements IMinecraf
             }
 
             case "swonk" -> {
-                this.applyFirstPersonItem(matrices, arm, equipProgress / 1.6F, 0.0F);
+                matrices.translate(0.0F, 0.1F, 0.0F);
+                this.applyFirstPersonItem(matrices, arm, equipProgress / 1.7F, 0.0F);
 
                 this.applyMirroredAxisRotation(matrices, arm, -swing * -30.0F / 2.0F, swing / 2.0F, 1.0F, 4.0F);
                 this.applyMirroredAxisRotation(matrices, arm, -swing * 7.5F, 1.0F, swing / 3.0F, 0.0F);
