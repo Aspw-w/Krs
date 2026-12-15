@@ -54,6 +54,7 @@
     "EntityMixin",
     "EntityPortraitWidgetMixin",
     "EntityRenderDispatcherMixin",
+    "BlockEntityRenderDispatcherMixin",
     "EntityRendererMixin",
     "EntityRenderStateMixin",
     "FireworkRocketEntityMixin",

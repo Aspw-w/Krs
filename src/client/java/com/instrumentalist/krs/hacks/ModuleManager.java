@@ -80,7 +80,7 @@ public class ModuleManager implements EventListener {
                 new PacketDuper(), new SneakSpam(), new ClickGui(), new ConsoleSpammer(), new Reach(), new NoCombatDelay(),
                 new AutoBypass(), new PingDisabler(), new QuickMacro(), new WTap(), new PianoProGamer(), new SafeWalk(), new AutoWalk(),
                 new MiddleClick(), new SpeedEffectFix(), new NoBlockEffects(), new FastFall(), new Spider(), new VisualSpoofer(), new PacketMine(),
-                new TrueSight(), new AutoTool(), new HUDHider(), new LegacyRenderer(), new RewoundHider(), new FastUse(), new WeaponExploit(),
+                new TrueSight(), new Chams(), new AutoTool(), new HUDHider(), new LegacyRenderer(), new RewoundHider(), new FastUse(), new WeaponExploit(),
                 new AutoHeal(), new AntiEffects(), new FastPlace(), new Automation(), new ClientSpoofer(), new Portal(), new Teleportation(), new NoLoadingDelay(), new Reporter()
         ));
 

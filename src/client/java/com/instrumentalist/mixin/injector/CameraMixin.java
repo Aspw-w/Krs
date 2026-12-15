@@ -6,6 +6,7 @@ import com.instrumentalist.mixin.oringo.ITimerHurt;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import com.instrumentalist.krs.hacks.ModuleManager;
+import com.instrumentalist.krs.hacks.features.render.Chams;
 import com.instrumentalist.krs.hacks.features.render.LegacyRenderer;
 import com.instrumentalist.krs.hacks.features.render.NoRender;
 import com.instrumentalist.krs.hacks.features.player.Freecam;
@@ -177,6 +178,12 @@ public abstract class CameraMixin implements IMinecraft {
         if (!(this.entity instanceof LocalPlayer player) || !cameraState.entityRenderState.isLiving) return;
 
         cameraState.entityRenderState.hurtTime = ((ITimerHurt) player).krs$getVisualHurtTime(cameraState.cameraEntityPartialTicks);
+    }
+
+    @Inject(method = "extractRenderState", at = @At("RETURN"))
+    private void krs$chamsSmartCull(CameraRenderState cameraState, DeltaTracker deltaTracker, CallbackInfo ci) {
+        if (Chams.disablesSmartCull())
+            cameraState.smartCull = false;
     }
 
     @ModifyExpressionValue(method = "extractRenderState",

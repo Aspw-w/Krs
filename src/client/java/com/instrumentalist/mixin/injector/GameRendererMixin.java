@@ -106,6 +106,7 @@ public abstract class GameRendererMixin implements DebugOverlayRenderer, IMinecr
         RenderUtil.INSTANCE.beginWorldProjectionFrame();
         krs$currentCameraTickDelta = this.gameRenderState.levelRenderState.cameraRenderState.cameraEntityPartialTicks;
         krs$levelBobStack = null;
+        Chams.resetLevelBob();
     }
 
     @Inject(method = "renderLevel()V", at = @At("RETURN"))
@@ -122,6 +123,7 @@ public abstract class GameRendererMixin implements DebugOverlayRenderer, IMinecr
     )
     private GpuBufferSlice krs$captureShaderEspProjection(ProjectionMatrixBuffer projectionMatrixBuffer, Matrix4f projectionMatrix, Operation<GpuBufferSlice> original, @Local PoseStack bobStack) {
         krs$levelBobStack = bobStack;
+        Chams.setLevelBob(bobStack.last().pose());
         Matrix4fc viewRotationMatrix = this.gameRenderState.levelRenderState.cameraRenderState.viewRotationMatrix;
         RenderUtil.INSTANCE.updateRenderedWorldProjection(projectionMatrix, viewRotationMatrix);
         return original.call(projectionMatrixBuffer, projectionMatrix);
