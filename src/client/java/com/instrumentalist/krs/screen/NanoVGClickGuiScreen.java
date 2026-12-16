@@ -183,6 +183,8 @@ public class NanoVGClickGuiScreen extends Screen {
     private float configListScrollVelocity;
     private Rect configScrollbarTrackRect = EMPTY_RECT;
     private Rect configScrollbarThumbRect = EMPTY_RECT;
+    private Rect numberInputRect = EMPTY_RECT;
+    private Rect numberCancelRect = EMPTY_RECT;
     private ScrollbarDrag activeConfigScrollbar;
     private static final float CONFIG_MANAGER_MAX_LIST_HEIGHT = u(150f);
     private static final float CONFIG_MANAGER_DATE_FONT = font(9f);
@@ -279,6 +281,16 @@ public class NanoVGClickGuiScreen extends Screen {
             bindingModule = null;
             bindingValue = null;
             return true;
+        }
+
+        if (textFocus == TextFocus.NUMBER) {
+            if (numberCancelRect.width > 0f && numberCancelRect.contains(mouseX, mouseY)) {
+                cancelNumberInput();
+                return true;
+            }
+
+            if (numberInputRect.width <= 0f || !numberInputRect.contains(mouseX, mouseY))
+                cancelNumberInput();
         }
 
         if (isSettingsDockOpen()) {
@@ -724,6 +736,8 @@ public class NanoVGClickGuiScreen extends Screen {
 
         moduleRows.clear();
         controls.clear();
+        numberInputRect = EMPTY_RECT;
+        numberCancelRect = EMPTY_RECT;
         textFields.clear();
         pendingControlGlass.clear();
         pendingControlForegrounds.clear();
@@ -1737,6 +1751,21 @@ public class NanoVGClickGuiScreen extends Screen {
         renderInputText(vg, TextFocus.NUMBER, value, true, text, inputFont, input.x + u(4f), textY, textY, input.width - suffixWidth - u(8f), input, numberColor);
         if (!shownSuffix.isEmpty())
             NVGFonts.INTER.drawText(shownSuffix, input.x + input.width - u(4f), textY, inputFont, NanoVGTheme.muted(230), Alignment.RIGHT_TOP, true);
+
+        float cancelSize = input.height;
+        Rect cancel = new Rect(input.x - cancelSize - u(3f), input.y, cancelSize, cancelSize);
+        boolean cancelHovered = isHovered(cancel);
+        vg.roundedRectangle(cancel.x, cancel.y, cancel.width, cancel.height, u(4f), alpha(0, 0, 0, cancelHovered ? 120 : 90));
+        vg.roundedRectangleBorder(cancel.x, cancel.y, cancel.width, cancel.height, u(4f), u(1f), alpha(255, 255, 255, cancelHovered ? 90 : 34), Border.INSIDE);
+        float cross = cancelSize * 0.22f;
+        Color crossColor = cancelHovered ? NanoVGTheme.TEXT : NanoVGTheme.muted(200);
+        vg.line(cancel.centerX() - cross, cancel.centerY() - cross, cancel.centerX() + cross, cancel.centerY() + cross, u(1.2f), crossColor);
+        vg.line(cancel.centerX() - cross, cancel.centerY() + cross, cancel.centerX() + cross, cancel.centerY() - cross, u(1.2f), crossColor);
+
+        Rect clippedInput = clipToCurrentInputClip(input);
+        Rect clippedCancel = clipToCurrentInputClip(cancel);
+        numberInputRect = clippedInput != null ? clippedInput : EMPTY_RECT;
+        numberCancelRect = clippedCancel != null ? clippedCancel : EMPTY_RECT;
     }
 
 
@@ -3164,6 +3193,8 @@ public class NanoVGClickGuiScreen extends Screen {
         if (hitRect(settingsPanelScrollbarThumbRect) || hitRect(settingsPanelScrollbarTrackRect))
             return CursorTypes.POINTING_HAND;
         if (hitRect(configScrollbarThumbRect) || hitRect(configScrollbarTrackRect))
+            return CursorTypes.POINTING_HAND;
+        if (textFocus == TextFocus.NUMBER && numberCancelRect.width > 0f && hitRect(numberCancelRect))
             return CursorTypes.POINTING_HAND;
 
         if (isSettingsDockOpen() && hitRect(settingsPanelRect)) {
