@@ -151,7 +151,7 @@ public abstract class FirstPersonHandsAndItemsMixin implements ILegacyHeldItems 
     }
 
     @Unique
-    private static final float KRS$EQUIP_RESTART_DELAY_TICKS = 1.0F;
+    private static final float KRS$EQUIP_RESTART_DELAY_TICKS = 3.0F;
 
     @Unique
     private boolean krs$forcedEquipDip;
