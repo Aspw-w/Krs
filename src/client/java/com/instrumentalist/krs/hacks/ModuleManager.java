@@ -77,7 +77,7 @@ public class ModuleManager implements EventListener {
                 new FastBreak(), new EntityDesync(), new Step(), new AntiVoid(), new AutoFish(), new AlwaysRiptide(), new WorldTime(),
                 new ChatCommands(), new ServerRotations(), new PluginsDetector(), new NameTags(), new MovementFix(),
                 new AntiCheatDetector(), new HackerDetector(), new WidelyPutin(), new Imposter(), new CustomModel(), new Stalker(),
-                new PacketDuper(), new SneakSpam(), new ClickGui(), new ConsoleSpammer(), new Reach(), new NoCombatDelay(),
+                new PacketDuper(), new SneakSpam(), new ClickGui(), new ConsoleSpammer(), new Reach(), new NoCombatDelay(), new TPSSync(),
                 new AutoBypass(), new PingDisabler(), new QuickMacro(), new WTap(), new PianoProGamer(), new SafeWalk(), new AutoWalk(),
                 new MiddleClick(), new SpeedEffectFix(), new NoBlockEffects(), new FastFall(), new Spider(), new VisualSpoofer(), new PacketMine(),
                 new TrueSight(), new Chams(), new AutoTool(), new HUDHider(), new LegacyRenderer(), new RewoundHider(), new FastUse(), new WeaponExploit(),

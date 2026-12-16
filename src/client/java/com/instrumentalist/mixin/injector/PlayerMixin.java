@@ -6,6 +6,7 @@ import com.instrumentalist.krs.Client;
 import com.instrumentalist.krs.events.features.BlockEdgeEvent;
 import com.instrumentalist.krs.events.features.UpdateEvent;
 import com.instrumentalist.krs.hacks.features.combat.Reach;
+import com.instrumentalist.krs.hacks.features.combat.TPSSync;
 import com.instrumentalist.krs.hacks.features.dev.DevFeatures;
 import com.instrumentalist.krs.hacks.features.exploit.Teleportation;
 import com.instrumentalist.krs.hacks.features.movement.MovementFix;
@@ -70,6 +71,13 @@ public abstract class PlayerMixin implements IMinecraft {
     private void krs$resetPreciseTickers(CallbackInfo ci) {
         this.krs$preciseAttackStrengthTicks = 0f;
         this.krs$preciseItemSwapTicks = 0f;
+    }
+
+    @ModifyReturnValue(method = "getCurrentItemAttackStrengthDelay", at = @At("RETURN"))
+    private float krs$tpsSyncAttackDelay(float original) {
+        if (!((Object) this instanceof LocalPlayer)) return original;
+
+        return TPSSync.applyAttackDelay(original);
     }
 
     @Inject(method = "resetOnlyAttackStrengthTicker", at = @At("TAIL"))

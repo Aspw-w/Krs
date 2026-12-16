@@ -58,6 +58,18 @@ public final class ServerTps implements IMinecraft {
         return String.format(Locale.ROOT, "%.1f TPS", tps);
     }
 
+    public static float tps() {
+        if (mc.level == null || mc.level != trackedLevel.get() || count < 2)
+            return 20.0F;
+
+        int last = (head - 1 + WINDOW) % WINDOW;
+        int first = (head - count + WINDOW) % WINDOW;
+        double seconds = (receivedNanos[last] - receivedNanos[first]) / 1.0E9;
+        if (seconds <= 0.0)
+            return 20.0F;
+        return (float) Math.clamp((gameTimes[last] - gameTimes[first]) / seconds, 1.0, 20.0);
+    }
+
     public static String[] widthSamples() {
         return new String[]{"20.0 TPS", "Lag 00.0s", "-- TPS"};
     }
