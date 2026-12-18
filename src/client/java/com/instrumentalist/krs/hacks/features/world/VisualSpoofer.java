@@ -8,7 +8,7 @@ import com.instrumentalist.krs.utils.input.Keys;
 public class VisualSpoofer extends Module {
 
     public VisualSpoofer() {
-        super("Visual Spoofer", ModuleCategory.World, Keys.KEY_UNKNOWN, true, false);
+        super("Visual Spoofer", ModuleCategory.World, Keys.KEY_UNKNOWN, false, false);
     }
 
     @Override

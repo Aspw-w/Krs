@@ -51,7 +51,7 @@ public class Breaker extends Module {
     private static final FloatValue range = new FloatValue("Range", 4f, 1f, 6f, "m");
 
     @Setting
-    private static final ListValue swingOrderMode = new ListValue("Swing Order Mode", new String[]{"Normal", "Packet", "No Order"}, "Packet");
+    private static final ListValue swingOrderMode = new ListValue("Swing Order Mode", new String[]{"Normal", "Packet", "No Order"}, "Normal");
 
     @Setting
     private static final BooleanValue autoWhitelist = new BooleanValue("Auto Whitelist", false);

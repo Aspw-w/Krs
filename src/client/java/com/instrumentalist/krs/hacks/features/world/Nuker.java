@@ -68,7 +68,7 @@ public class Nuker extends Module {
     private static final IntValue maxBlocksPerTick = new IntValue("Max Blocks Per Tick", 5, 1, 50, () -> !singleBlock.get() && limitBlocks.get());
 
     @Setting
-    private static final ListValue swingOrderMode = new ListValue("Swing Order Mode", new String[]{"Normal", "Packet", "No Order"}, "Packet");
+    private static final ListValue swingOrderMode = new ListValue("Swing Order Mode", new String[]{"Normal", "Packet", "No Order"}, "Normal");
 
     @Setting
     private static final BooleanValue noteBlockOnly = new BooleanValue("Note Block Only", false);

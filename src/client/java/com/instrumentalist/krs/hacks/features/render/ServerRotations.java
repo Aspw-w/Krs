@@ -28,10 +28,10 @@ import static org.lwjgl.nanovg.NanoVG.nvgMoveTo;
 
 public class ServerRotations extends Module {
     @Setting
-    public static final BooleanValue vanillaBody = new BooleanValue("Vanilla Body", false);
+    public static final BooleanValue vanillaBody = new BooleanValue("Vanilla Body", true);
 
     @Setting
-    public static final BooleanValue capeMovementCorrection = new BooleanValue("Cape Movement Correction", false);
+    public static final BooleanValue capeMovementCorrection = new BooleanValue("Cape Movement Correction", true);
 
     @Setting
     public static final BooleanValue headInterpolation = new BooleanValue("Head Interpolation", false);

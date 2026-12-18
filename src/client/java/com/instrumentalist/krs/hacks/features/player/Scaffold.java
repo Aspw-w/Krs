@@ -93,7 +93,7 @@ public class Scaffold extends Module {
     private static final ListValue mode = new ListValue("Mode", new String[]{"Normal", "Telly"}, "Normal");
 
     @Setting
-    private static final ListValue swingOrderMode = new ListValue("Swing Order Mode", new String[]{"Normal", "Packet"}, "Packet");
+    private static final ListValue swingOrderMode = new ListValue("Swing Order Mode", new String[]{"Normal", "Packet"}, "Normal");
 
     @Setting
     private static final BooleanValue tower = new BooleanValue("Tower", true);
