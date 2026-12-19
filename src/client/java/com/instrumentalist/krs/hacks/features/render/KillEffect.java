@@ -42,7 +42,7 @@ public class KillEffect extends Module {
     private static final BooleanValue killSwing = new BooleanValue("Kill Swing", true);
 
     private static final AtomicInteger NEXT_CLIENT_ENTITY_ID = new AtomicInteger(-1);
-    private static final float KILL_SWING_DELAY_TICKS = 1.0f;
+    private static final float KILL_SWING_DELAY_TICKS = 2.0f;
     private boolean killSwingPending;
     private float killSwingDelay;
     private final Map<UUID, TrackedTarget> trackedTargets = new HashMap<>();

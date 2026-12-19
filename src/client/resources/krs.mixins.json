@@ -144,6 +144,7 @@
     "ToastManagerMixin",
     "TridentItemMixin",
     "UniformBufferManagerMixin",
+    "UseDurationMixin",
     "VisGraphMixin",
     "WalkAnimationStateMixin",
     "WeatherEffectRendererMixin",

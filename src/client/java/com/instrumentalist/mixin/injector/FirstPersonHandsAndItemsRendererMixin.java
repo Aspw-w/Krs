@@ -40,7 +40,20 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import com.instrumentalist.krs.utils.render.FirstPersonItemOverrides;
 import com.instrumentalist.krs.utils.render.FirstPersonItemScale;
+import com.instrumentalist.krs.utils.render.LegacyItemTransform;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.level.block.AnvilBlock;
+import net.minecraft.world.level.block.BeaconBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.CactusBlock;
+import net.minecraft.world.level.block.CarvedPumpkinBlock;
+import net.minecraft.world.level.block.DispenserBlock;
+import net.minecraft.world.level.block.DragonEggBlock;
+import net.minecraft.world.level.block.FenceBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.FurnaceBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.item.ItemUseAnimation;
 
 @Mixin(value = FirstPersonHandsAndItemsRenderer.class, priority = 500)
@@ -258,30 +271,31 @@ public abstract class FirstPersonHandsAndItemsRendererMixin implements IMinecraf
     }
 
     @Unique
-    private void applyLegacyScreenCorrection(PoseStack matrices, HumanoidArm arm) {
+    private void applyLegacyBlockingItem(PoseStack matrices, HumanoidArm arm, float equipProgress, float swingProgress) {
         int direction = arm == HumanoidArm.RIGHT ? 1 : -1;
-        float pivotX = 0.1257F;
-        float pivotY = -0.1878F;
-        float pivotZ = -0.6811F;
-        float scale = 1.26F;
-        matrices.translate(direction * (pivotX + 0.136F), pivotY - 0.074F, pivotZ);
-        matrices.rotate(Axis.ZP.rotationDegrees(direction * 3.6F));
-        matrices.scale(scale, scale, scale);
-        matrices.translate(direction * -pivotX, -pivotY, -pivotZ);
-    }
+        float realEquipProgress = Camera.shouldSkipEquipAnimation() ? 0.0F : equipProgress;
+        float swing = Mth.sin(Mth.sqrt(swingProgress) * (float) Math.PI);
+        float swingYaw = Mth.sin(swingProgress * swingProgress * (float) Math.PI);
 
-    @Unique
-    private void applyLegacyItemTransform(PoseStack matrices, HumanoidArm arm) {
-        int direction = arm == HumanoidArm.RIGHT ? 1 : -1;
-        matrices.translate(direction * 0.58800083F, 0.36999986F, -0.77000016F);
-        matrices.translate(0.0F, -0.30000001F, 0.0F);
+        matrices.translate(direction * 0.7F * 0.8F, -0.65F * 0.8F - realEquipProgress * 0.6F, -0.9F * 0.8F);
+        this.applyCustomItemPosition(matrices, arm);
+        matrices.rotate(Axis.YP.rotationDegrees(direction * 45.0F));
+        matrices.rotate(Axis.YP.rotationDegrees(direction * -swingYaw * 20.0F));
+        matrices.rotate(Axis.ZP.rotationDegrees(direction * -swing * 20.0F));
+        matrices.rotate(Axis.XP.rotationDegrees(-swing * 80.0F));
+        matrices.scale(0.4F, 0.4F, 0.4F);
+
+        this.applyBlockTransformation(matrices, arm);
+
+        matrices.translate(0.0F, -0.3F, 0.0F);
         matrices.scale(1.5F, 1.5F, 1.5F);
         matrices.rotate(Axis.YP.rotationDegrees(direction * 50.0F));
         matrices.rotate(Axis.ZP.rotationDegrees(direction * 335.0F));
         matrices.translate(direction * -0.9375F, -0.0625F, 0.0F);
-        matrices.scale(-2.0F, 2.0F, -2.0F);
-        matrices.scale(0.5F, 0.5F, 0.5F);
-        matrices.scale(2.2F / 1.7F, 2.2F / 1.7F, 2.2F / 1.7F);
+
+        matrices.translate(direction * 0.5F, 0.5F, -0.03125F);
+        matrices.rotate(Axis.YP.rotationDegrees(180.0F));
+        matrices.scale(1.0F / 0.68F, 1.0F / 0.68F, 1.0F / 0.68F);
         this.applyModernDisplayInverse(matrices, arm);
     }
 
@@ -668,22 +682,139 @@ public abstract class FirstPersonHandsAndItemsRendererMixin implements IMinecraf
     }
 
     @Unique
-    private void slightlyTiltItemPosition(AbstractClientPlayer player, InteractionHand hand, ItemStack stack, PoseStack matrices, boolean moduleCheck) {
-        if ((!moduleCheck || ModuleManager.getModuleState(Camera.class) && Camera.oldItemPosition.get()) && !(stack.getItem() instanceof BlockItem)) {
-            final HumanoidArm arm = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
-            final int direction = arm == HumanoidArm.RIGHT ? 1 : -1;
+    private void applyOldItemPosition(AbstractClientPlayer player, InteractionHand hand, ItemStack stack, ItemStackRenderState renderState) {
+        LegacyItemTransform.clear();
 
-            final float scale = 0.7585F / 0.86F;
-            matrices.scale(scale, scale, scale);
-            matrices.translate(direction * -0.084F, 0.059F, 0.08F);
-            matrices.rotate(Axis.YP.rotationDegrees(direction * 5.0F));
+        if (!ModuleManager.getModuleState(Camera.class) || !Camera.oldItemPosition.get() || stack.isEmpty() || renderState.isEmpty())
+            return;
+
+        if (player.isAutoSpinAttack())
+            return;
+
+        if (player.isUsingItem() && player.getUsedItemHand() == hand) {
+            ItemUseAnimation useAnimation = stack.getUseAnimation();
+            if (useAnimation != ItemUseAnimation.EAT && useAnimation != ItemUseAnimation.DRINK)
+                return;
+        }
+
+        final HumanoidArm arm = hand == InteractionHand.MAIN_HAND ? player.getMainArm() : player.getMainArm().getOpposite();
+        final int direction = arm == HumanoidArm.RIGHT ? 1 : -1;
+        final Matrix4f transform = new Matrix4f()
+                .rotateY((float) Math.toRadians(direction * 45.0F))
+                .scale(0.4F);
+
+        if (!renderState.usesBlockLight()) {
+            if (stack.is(Items.FISHING_ROD) || stack.is(Items.CARROT_ON_A_STICK) || stack.is(Items.WARPED_FUNGUS_ON_A_STICK))
+                transform.rotateY((float) Math.PI);
+
+            this.applyLegacyFlatItem(transform, direction);
+        } else if (stack.getItem() instanceof BlockItem blockItem) {
+            Block block = blockItem.getBlock();
+
+            if (!(block instanceof StairBlock || block instanceof FenceBlock || block instanceof FenceGateBlock || block instanceof WallBlock
+                    || block instanceof AnvilBlock || block instanceof CactusBlock || block instanceof DragonEggBlock || block instanceof BeaconBlock))
+                transform.rotateY((float) Math.toRadians(direction * 90.0F));
+
+            if (block instanceof StairBlock || block instanceof FenceGateBlock || block instanceof WallBlock)
+                transform.rotateY((float) Math.toRadians(direction * 90.0F));
+            else if (block instanceof FurnaceBlock || block instanceof DispenserBlock || block instanceof CarvedPumpkinBlock)
+                transform.rotateY((float) Math.PI);
+        } else {
+            return;
+        }
+
+        LegacyItemTransform.set(transform);
+    }
+
+    @Unique
+    private void applyLegacyFlatItem(Matrix4f transform, int direction) {
+        transform.translate(0.0F, -0.3F, 0.0F)
+                .scale(1.5F)
+                .rotateY((float) Math.toRadians(direction * 50.0F))
+                .rotateZ((float) Math.toRadians(direction * 335.0F))
+                .translate(direction * -0.9375F, -0.0625F, 0.0F)
+                .translate(direction * 0.5F, 0.5F, -0.03125F)
+                .rotateY((float) Math.PI);
+    }
+
+    @Unique
+    private void submitLegacyBowPull(FirstPersonHandsAndItemsRenderState state, ItemStackRenderState renderState, HumanoidArm arm, float tickDelta, float swingProgress, float equipProgress, int useDuration, PoseStack matrices, SubmitNodeCollector submitter, int light) {
+        int direction = arm == HumanoidArm.RIGHT ? 1 : -1;
+        float realEquipProgress = Camera.shouldSkipEquipAnimation() ? 0.0F : equipProgress;
+        float swing = Mth.sin(Mth.sqrt(swingProgress) * (float) Math.PI);
+        float swingYaw = Mth.sin(swingProgress * swingProgress * (float) Math.PI);
+
+        matrices.pushPose();
+        try {
+            matrices.translate(direction * 0.7F * 0.8F, -0.65F * 0.8F - realEquipProgress * 0.6F, -0.9F * 0.8F);
+            this.applyCustomItemPosition(matrices, arm);
+            matrices.rotate(Axis.YP.rotationDegrees(direction * 45.0F));
+            matrices.rotate(Axis.YP.rotationDegrees(direction * -swingYaw * 20.0F));
+            matrices.rotate(Axis.ZP.rotationDegrees(direction * -swing * 20.0F));
+            matrices.rotate(Axis.XP.rotationDegrees(-swing * 80.0F));
+            matrices.scale(0.4F, 0.4F, 0.4F);
+
+            matrices.rotate(Axis.ZP.rotationDegrees(direction * -18.0F));
+            matrices.rotate(Axis.YP.rotationDegrees(direction * -12.0F));
+            matrices.rotate(Axis.XP.rotationDegrees(-8.0F));
+            matrices.translate(direction * -0.9F, 0.2F, 0.0F);
+
+            float timeHeld = useDuration - (state.useItemRemainingTicks - tickDelta + 1.0F);
+            float power = timeHeld / 20.0F;
+            power = (power * power + power * 2.0F) / 3.0F;
+            if (power > 1.0F)
+                power = 1.0F;
+
+            if (power > 0.1F)
+                matrices.translate(0.0F, Mth.sin((timeHeld - 0.1F) * 1.3F) * 0.01F * (power - 0.1F), 0.0F);
+
+            matrices.translate(0.0F, 0.0F, power * 0.1F);
+            matrices.rotate(Axis.ZP.rotationDegrees(direction * -335.0F));
+            matrices.rotate(Axis.YP.rotationDegrees(direction * -50.0F));
+            matrices.translate(0.0F, 0.5F, 0.0F);
+            matrices.scale(1.0F, 1.0F, 1.0F + power * 0.2F);
+            matrices.translate(0.0F, -0.5F, 0.0F);
+            matrices.rotate(Axis.YP.rotationDegrees(direction * 50.0F));
+            matrices.rotate(Axis.ZP.rotationDegrees(direction * 335.0F));
+
+            Matrix4f transform = new Matrix4f();
+            this.applyLegacyFlatItem(transform, direction);
+            LegacyItemTransform.set(transform);
+            renderState.submit(matrices, submitter, light, OverlayTexture.NO_OVERLAY, 0);
+        } finally {
+            LegacyItemTransform.clear();
+            matrices.popPose();
         }
     }
 
+    @Unique
+    private boolean tryLegacyBowPull(PlayerRenderState playerState, FirstPersonHandsAndItemsRenderState state, float tickDelta, InteractionHand hand, float swingProgress, ItemStack item, float equipProgress, PoseStack matrices, SubmitNodeCollector submitter, int light) {
+        AvatarRenderState avatar = playerState.avatarRenderState;
+        if (avatar == null || state.isScoping || item.isEmpty() || item.is(Items.CROSSBOW)
+                || !ModuleManager.getModuleState(Camera.class) || !Camera.oldItemPosition.get()
+                || !avatar.isUsingItem || state.useItemRemainingTicks <= 0 || avatar.useItemHand != hand
+                || item.getUseAnimation() != ItemUseAnimation.BOW)
+            return false;
+
+        boolean mainHand = hand == InteractionHand.MAIN_HAND;
+        ItemStackRenderState renderState = mainHand ? state.mainHandRenderState : state.offHandRenderState;
+        if (renderState.isEmpty())
+            return false;
+
+        HumanoidArm arm = mainHand ? avatar.mainArm : avatar.mainArm.getOpposite();
+        this.submitLegacyBowPull(state, renderState, arm, tickDelta, swingProgress, equipProgress, mainHand ? state.mainHandUseDuration : state.offHandUseDuration, matrices, submitter, light);
+        return true;
+    }
+
     @Inject(method = "submitArmWithItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/item/ItemStackRenderState;submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;III)V", ordinal = 1))
-    private void hookSlightlyTiltItemPosition(PlayerRenderState playerState, FirstPersonHandsAndItemsRenderState state, float tickDelta, float pitch, InteractionHand hand, float swingProgress, ItemStack stack, float equipProgress, PoseStack matrices, SubmitNodeCollector submitter, int light, CallbackInfo ci) {
+    private void hookOldItemPosition(PlayerRenderState playerState, FirstPersonHandsAndItemsRenderState state, float tickDelta, float pitch, InteractionHand hand, float swingProgress, ItemStack stack, float equipProgress, PoseStack matrices, SubmitNodeCollector submitter, int light, CallbackInfo ci) {
         if (mc.player != null)
-            this.slightlyTiltItemPosition(mc.player, hand, stack, matrices, true);
+            this.applyOldItemPosition(mc.player, hand, stack, hand == InteractionHand.MAIN_HAND ? state.mainHandRenderState : state.offHandRenderState);
+    }
+
+    @Inject(method = "submitArmWithItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/item/ItemStackRenderState;submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;III)V", ordinal = 1, shift = At.Shift.AFTER))
+    private void clearOldItemPosition(PlayerRenderState playerState, FirstPersonHandsAndItemsRenderState state, float tickDelta, float pitch, InteractionHand hand, float swingProgress, ItemStack stack, float equipProgress, PoseStack matrices, SubmitNodeCollector submitter, int light, CallbackInfo ci) {
+        LegacyItemTransform.clear();
     }
 
     @Inject(method = "submitArmWithItem", at = @At("HEAD"), cancellable = true)
@@ -719,12 +850,7 @@ public abstract class FirstPersonHandsAndItemsRendererMixin implements IMinecraf
                     float renderedSwingProgress = substituteMainHand ? 0.0F : swingProgress;
 
                     if (OldHitting.mode.get().equalsIgnoreCase("vanilla")) {
-                        this.applyLegacyScreenCorrection(matrices, arm);
-                        matrices.translate(0.0F, 0.0F, -0.02F);
-                        matrices.rotate(Axis.ZP.rotationDegrees(direction * -1.0F));
-                        this.applyFirstPersonItem(matrices, arm, renderedEquipProgress * 0.5F, renderedSwingProgress);
-                        this.applyBlockTransformation(matrices, arm);
-                        this.applyLegacyItemTransform(matrices, arm);
+                        this.applyLegacyBlockingItem(matrices, arm, renderedEquipProgress, renderedSwingProgress);
                     } else if (OldHitting.mode.get().equalsIgnoreCase("held spin")) {
                         this.applyHeldSpinAnimation(matrices, arm, renderedEquipProgress, renderedSwingProgress);
                     } else if (OldHitting.mode.get().equalsIgnoreCase("leaked")) {
@@ -757,15 +883,23 @@ public abstract class FirstPersonHandsAndItemsRendererMixin implements IMinecraf
                 if (spoofedStack != null && !spoofedStack.isEmpty() && spoofedRenderState != null) {
                     this.customSwingArm(swingProgress, equipProgress, matrices, direction, arm, ci);
 
-                    this.slightlyTiltItemPosition(player, hand, item, matrices, true);
+                    this.applyOldItemPosition(player, hand, spoofedStack, spoofedRenderState);
 
-                    spoofedRenderState.submit(matrices, submitter, light, OverlayTexture.NO_OVERLAY, 0);
+                    try {
+                        spoofedRenderState.submit(matrices, submitter, light, OverlayTexture.NO_OVERLAY, 0);
+                    } finally {
+                        LegacyItemTransform.clear();
+                    }
                 } else if (!player.isInvisible()) {
                     this.customRenderArmHoldingItem(matrices, submitter, light, equipProgress, swingProgress, arm, playerState, null);
                 }
 
                 matrices.popPose();
+            } else if (this.tryLegacyBowPull(playerState, state, tickDelta, hand, swingProgress, item, equipProgress, matrices, submitter, light)) {
+                ci.cancel();
             }
+        } else if (this.tryLegacyBowPull(playerState, state, tickDelta, hand, swingProgress, item, equipProgress, matrices, submitter, light)) {
+            ci.cancel();
         }
 
         if (ci.isCancelled())
@@ -775,6 +909,7 @@ public abstract class FirstPersonHandsAndItemsRendererMixin implements IMinecraf
     @Inject(method = "submitArmWithItem", at = @At("RETURN"))
     private void resetFirstPersonItemScale(PlayerRenderState playerState, FirstPersonHandsAndItemsRenderState state, float tickDelta, float pitch, InteractionHand hand, float swingProgress, ItemStack item, float equipProgress, PoseStack matrices, SubmitNodeCollector submitter, int light, CallbackInfo ci) {
         FirstPersonItemScale.reset();
+        LegacyItemTransform.clear();
     }
 
     @Unique

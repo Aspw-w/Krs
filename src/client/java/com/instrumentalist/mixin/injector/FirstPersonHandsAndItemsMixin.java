@@ -7,6 +7,7 @@ import com.instrumentalist.krs.hacks.features.render.OldHitting;
 import com.instrumentalist.krs.hacks.features.render.Camera;
 import com.instrumentalist.krs.utils.entity.PlayerUtil;
 import com.instrumentalist.krs.utils.render.FirstPersonItemOverrides;
+import com.instrumentalist.krs.utils.render.LegacyItemTransform;
 import com.instrumentalist.mixin.oringo.ILegacyHeldItems;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.FirstPersonHandsAndItems;
@@ -151,7 +152,7 @@ public abstract class FirstPersonHandsAndItemsMixin implements ILegacyHeldItems 
     }
 
     @Unique
-    private static final float KRS$EQUIP_RESTART_DELAY_TICKS = 3.0F;
+    private static final float KRS$EQUIP_RESTART_DELAY_TICKS = 4.0F;
 
     @Unique
     private boolean krs$forcedEquipDip;
@@ -415,5 +416,15 @@ public abstract class FirstPersonHandsAndItemsMixin implements ILegacyHeldItems 
                 player,
                 player.getId() + displayContext.ordinal()
         );
+    }
+
+    @Inject(method = "extractRenderState", at = @At("HEAD"))
+    private void legacyBowIconExtractStart(LocalPlayer player, float partialTicks, FirstPersonHandsAndItemsRenderState state, CallbackInfo ci) {
+        LegacyItemTransform.setExtractingFirstPerson(true);
+    }
+
+    @Inject(method = "extractRenderState", at = @At("RETURN"))
+    private void legacyBowIconExtractEnd(LocalPlayer player, float partialTicks, FirstPersonHandsAndItemsRenderState state, CallbackInfo ci) {
+        LegacyItemTransform.setExtractingFirstPerson(false);
     }
 }
