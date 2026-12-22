@@ -21,7 +21,7 @@ import java.util.Locale;
 public class MainPathFinder implements IMinecraft {
     private static final double BOX_EPSILON = 1.0E-7D;
     private static final int MAX_SCAN_NODES = 32;
-    private static final int MAX_DASH_DISTANCE_SQUARED = 5 * 5;
+    static final int MAX_DASH_DISTANCE_SQUARED = 5 * 5;
 
     private final ArrayList<Vec3> path = new ArrayList<>();
 
@@ -242,7 +242,23 @@ public class MainPathFinder implements IMinecraft {
         return new ArrayList<>();
     }
 
-    private static ArrayList<Vec3> computeReconstructPath(final Vec3 topFrom, final Vec3 to) {
+    private static Vec3 resolveStandable(final Vec3 target) {
+        if (isClearSegment(target, target))
+            return target;
+
+        final int blockX = Mth.floor(target.x);
+        final int blockY = Mth.floor(target.y);
+        final int blockZ = Mth.floor(target.z);
+        final Vec3 centered = new Vec3(blockX + 0.5, target.y, blockZ + 0.5);
+        if (isClearSegment(centered, centered))
+            return centered;
+
+        final double feet = PathFinder.standingHeight(blockX, blockY, blockZ);
+        return Double.isNaN(feet) ? target : new Vec3(centered.x, feet, centered.z);
+    }
+
+    private static ArrayList<Vec3> computeReconstructPath(final Vec3 topFrom, final Vec3 target) {
+        final Vec3 to = resolveStandable(target);
         final ArrayList<Vec3> path = new ArrayList<>();
         path.add(topFrom);
 

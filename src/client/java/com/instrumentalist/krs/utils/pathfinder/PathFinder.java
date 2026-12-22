@@ -5,6 +5,7 @@ import com.instrumentalist.krs.events.guards.BlockEventCollisionGuard;
 import it.unimi.dsi.fastutil.longs.Long2ByteOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -12,6 +13,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.AbstractSkullBlock;
 import net.minecraft.world.level.block.BarrierBlock;
 import net.minecraft.world.level.block.BedBlock;
@@ -42,12 +44,24 @@ import net.minecraft.world.level.block.piston.MovingPistonBlock;
 import net.minecraft.world.level.block.piston.PistonBaseBlock;
 import net.minecraft.world.level.block.piston.PistonHeadBlock;
 import net.minecraft.world.phys.Vec3;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.PriorityQueue;
 
 public class PathFinder implements IMinecraft {
+    private static final int MIN_NODES = 400;
+    private static final int MAX_NODES = 6000;
+    private static final int MAX_TICK_NODES = 8000;
+    private static final int MAX_ENCLOSURE_NODES = 512;
+    private static final double HOP_COST = 2.0D;
+    private static final double PRECISE_WEIGHT = 2.0D;
+    private static final double GREEDY_WEIGHT = 5.0D;
+    private static final Direction[] DIRECTIONS = {
+            Direction.EAST, Direction.WEST, Direction.SOUTH, Direction.NORTH, Direction.UP, Direction.DOWN
+    };
+
     private final Vec3 startVec3Path;
     private final Vec3 endVec3Path;
     private final Vec3 startExact;
@@ -62,13 +76,13 @@ public class PathFinder implements IMinecraft {
     private static Object cacheLevel;
     private static Object cachePlayer;
     private static long cacheTick = Long.MIN_VALUE;
-    private final ArrayList<PathHub> pathHubs = new ArrayList<>();
-    private final ArrayList<PathHub> expansionBatch = new ArrayList<>(4);
+    private static int tickNodes;
     private final PriorityQueue<PathHub> workingPathHubList = new PriorityQueue<>(COMPARE_HUB);
     private final Long2ObjectOpenHashMap<PathHub> pathHubByLocation = new Long2ObjectOpenHashMap<>();
     private ArrayList<Vec3> path = new ArrayList<>();
     private long nextSequence;
     private boolean targetStandable;
+    private double heuristicWeight;
 
     public PathFinder(final Vec3 startVec3Path, final Vec3 endVec3Path) {
         this.startVec3Path = floorVec3d(startVec3Path);
@@ -89,11 +103,15 @@ public class PathFinder implements IMinecraft {
         if (mc.level == null) return false;
 
         final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, y, z);
-        if (isNotPassable(pos) || isNotPassable(pos.setY(y + 1)))
+        if (isObstructed(pos) || isObstructed(pos.setY(y + 1)))
             return false;
 
         pos.setY(y - 1);
         return (!checkGround || isNotPassable(pos)) && canWalkOn(pos);
+    }
+
+    private static boolean isObstructed(final BlockPos block) {
+        return isNotPassable(block) && !(mc.level.getBlockState(block).getBlock() instanceof LadderBlock);
     }
 
     private static boolean useCache() {
@@ -108,6 +126,7 @@ public class PathFinder implements IMinecraft {
             cacheLevel = mc.level;
             cachePlayer = mc.player;
             cacheTick = tick;
+            tickNodes = 0;
         }
         return true;
     }
@@ -153,7 +172,8 @@ public class PathFinder implements IMinecraft {
         final Block block = state.getBlock();
         if (block instanceof WebBlock || block instanceof EndPortalBlock
                 || block instanceof CactusBlock || block instanceof MovingPistonBlock
-                || block instanceof SweetBerryBushBlock || block instanceof PowderSnowBlock)
+                || block instanceof SweetBerryBushBlock || block instanceof PowderSnowBlock
+                || block instanceof DoorBlock)
             return new AABB[]{new AABB(x, y, z, x + 1.0, y + 1.0, z + 1.0)};
 
         final CollisionContext context = mc.player == null ? CollisionContext.empty() : CollisionContext.of(mc.player);
@@ -204,9 +224,6 @@ public class PathFinder implements IMinecraft {
     }
 
     private static double computeStandingHeight(final int x, final int y, final int z) {
-        if (!canWalkOn(new BlockPos(x, y - 1, z)))
-            return Double.NaN;
-
         if (fits(x + 0.5, y, z + 0.5))
             return y;
 
@@ -275,104 +292,143 @@ public class PathFinder implements IMinecraft {
     }
 
     public void compute() {
-        this.compute(100, 4);
+        this.path.clear();
+
+        if (mc.level == null || mc.player == null
+                || !isFinite(this.startExact) || !isFinite(this.endExact)) return;
+
+        useCache();
+        this.targetStandable = MainPathFinder.isClearSegment(this.endExact, this.endExact);
+
+        if (this.search(PRECISE_WEIGHT, tickNodes < MAX_TICK_NODES ? MIN_NODES : MIN_NODES / 2) || this.workingPathHubList.isEmpty()
+                || tickNodes >= MAX_TICK_NODES || this.targetStandable && this.isTargetEnclosed())
+            return;
+
+        this.search(GREEDY_WEIGHT, Math.min(MAX_TICK_NODES - tickNodes, MAX_NODES));
     }
 
-    public void compute(final int loops, final int depth) {
-        this.path.clear();
-        this.pathHubs.clear();
-        this.expansionBatch.clear();
+    private boolean search(final double weight, final int maxNodes) {
         this.workingPathHubList.clear();
         this.pathHubByLocation.clear();
         this.nextSequence = 0L;
+        this.heuristicWeight = weight;
 
-        if (loops <= 0 || depth <= 0 || mc.level == null || mc.player == null
-                || !isFinite(this.startExact) || !isFinite(this.endExact)) return;
+        PathHub closestHub = this.putHub(blockKey(this.startVec3Path), this.startExact, null, null, 0.0);
 
-        this.targetStandable = MainPathFinder.isClearSegment(this.endExact, this.endExact);
+        for (int expanded = 0; expanded < maxNodes && !this.workingPathHubList.isEmpty(); ) {
+            final PathHub pathHub = this.workingPathHubList.poll();
+            final Vec3 loc = pathHub.getLoc();
+            final long key = blockKey(loc);
+            if (this.pathHubByLocation.get(key) != pathHub)
+                continue;
 
-        PathHub startHub = new PathHub(this.startExact, null,
-                this.startExact.distanceToSqr(this.endExact), 0.0, 0.0, nextSequence++);
-        this.workingPathHubList.add(startHub);
-        this.pathHubByLocation.put(blockKey(this.startVec3Path), startHub);
-
-        for (int i = 0; i < loops; ++i) {
-            if (this.workingPathHubList.isEmpty()) break;
-
-            final int nodesToExpand = Math.min(depth, this.workingPathHubList.size());
-            for (int j = 0; j < nodesToExpand; j++) {
-                final PathHub pathHub = this.workingPathHubList.poll();
-                if (pathHub == null) break;
-                this.expansionBatch.add(pathHub);
+            final PathHub parent = pathHub.getParentPathHub();
+            final PathHub neighbour = pathHub.getNeighbourPathHub();
+            if (parent != neighbour && !MainPathFinder.isClearSegment(parent.getLoc(), loc)) {
+                this.putHub(key, loc, neighbour, neighbour, stepCost(neighbour, loc));
+                continue;
             }
 
-            for (int j = 0, n = this.expansionBatch.size(); j < n; j++) {
-                final PathHub pathHub = this.expansionBatch.get(j);
-                this.pathHubs.add(pathHub);
+            pathHub.close();
+            expanded++;
+            tickNodes++;
 
-                if (tryDirection(pathHub, 1, 0, 0)
-                        || tryDirection(pathHub, -1, 0, 0)
-                        || tryDirection(pathHub, 0, 0, 1)
-                        || tryDirection(pathHub, 0, 0, -1)
-                        || tryDirection(pathHub, 0, 1, 0)
-                        || tryDirection(pathHub, 0, -1, 0)) {
-                    return;
-                }
+            if (pathHub.getSqDist() < closestHub.getSqDist())
+                closestHub = pathHub;
 
+            if (this.isArrival(loc)) {
+                this.path = pathHub.getPathway();
+                return true;
             }
-            this.expansionBatch.clear();
+
+            this.expand(pathHub);
         }
 
-        if (!this.pathHubs.isEmpty()) {
-            PathHub closestHub = this.pathHubs.getFirst();
-            for (int i = 1; i < this.pathHubs.size(); i++) {
-                PathHub candidate = this.pathHubs.get(i);
-                if (COMPARE_HUB.compare(candidate, closestHub) < 0)
-                    closestHub = candidate;
-            }
-            this.path = closestHub.getPathway();
-        }
-    }
-
-    private boolean tryDirection(final PathHub pathHub, final int x, final int y, final int z) {
-        final Vec3 from = pathHub.getLoc();
-        final int blockX = Mth.floor(from.x) + x;
-        final int blockY = Mth.floor(from.y) + y;
-        final int blockZ = Mth.floor(from.z) + z;
-        final long key = BlockPos.asLong(blockX, blockY, blockZ);
-        if (this.pathHubByLocation.containsKey(key))
-            return false;
-
-        final double feet = standingHeight(blockX, blockY, blockZ);
-        if (Double.isNaN(feet))
-            return false;
-
-        final Vec3 loc = new Vec3(blockX + 0.5, feet, blockZ + 0.5);
-        if (!MainPathFinder.isConnected(from, loc))
-            return false;
-
-        return this.putHub(pathHub, key, blockX, blockY, blockZ, loc);
-    }
-
-    private boolean putHub(final PathHub parent, final long key, final int blockX, final int blockY, final int blockZ, final Vec3 loc) {
-        final double totalCost = parent != null ? parent.getMaxCost() : 0.0;
-
-        final double dx = blockX - this.endVec3Path.x;
-        final double dy = blockY - this.endVec3Path.y;
-        final double dz = blockZ - this.endVec3Path.z;
-        if (dx * dx + dy * dy + dz * dz <= 1.0
-                && (!this.targetStandable || MainPathFinder.isConnected(loc, this.endExact))) {
-            PathHub destination = new PathHub(loc, parent,
-                    0.0, 0.0, totalCost, nextSequence++);
-            this.path = destination.getPathway();
-            return true;
-        }
-
-        PathHub newHub = new PathHub(loc, parent,
-                loc.distanceToSqr(this.endExact), 0.0, totalCost, nextSequence++);
-        this.workingPathHubList.add(newHub);
-        this.pathHubByLocation.put(key, newHub);
+        this.path = closestHub.getPathway();
         return false;
+    }
+
+    private boolean isArrival(final Vec3 loc) {
+        if (this.targetStandable && loc.distanceToSqr(this.endExact) <= MainPathFinder.MAX_DASH_DISTANCE_SQUARED
+                && MainPathFinder.isClearSegment(loc, this.endExact))
+            return true;
+
+        final double dx = Math.floor(loc.x) - this.endVec3Path.x;
+        final double dy = Math.floor(loc.y) - this.endVec3Path.y;
+        final double dz = Math.floor(loc.z) - this.endVec3Path.z;
+        return dx * dx + dy * dy + dz * dz <= 1.0
+                && (!this.targetStandable || MainPathFinder.isConnected(loc, this.endExact));
+    }
+
+    private void expand(final PathHub pathHub) {
+        final Vec3 from = pathHub.getLoc();
+        final PathHub parent = pathHub.getParentPathHub();
+
+        for (Direction direction : DIRECTIONS) {
+            final Vec3 loc = neighbour(from, direction);
+            if (loc == null)
+                continue;
+
+            final long key = blockKey(loc);
+            final PathHub known = this.pathHubByLocation.get(key);
+            if (known != null && known.isClosed())
+                continue;
+
+            final boolean dash = parent != null
+                    && parent.getLoc().distanceToSqr(loc) <= MainPathFinder.MAX_DASH_DISTANCE_SQUARED;
+            final PathHub anchor = dash ? parent : pathHub;
+            final double cost = stepCost(anchor, loc);
+            if (known != null && known.getCurrentCost() <= cost || !MainPathFinder.isConnected(from, loc))
+                continue;
+
+            this.putHub(key, loc, anchor, pathHub, cost);
+        }
+    }
+
+    private boolean isTargetEnclosed() {
+        final LongOpenHashSet visited = new LongOpenHashSet();
+        final ArrayDeque<Vec3> pending = new ArrayDeque<>();
+        visited.add(blockKey(this.endExact));
+        pending.add(this.endExact);
+
+        while (!pending.isEmpty()) {
+            if (visited.size() > MAX_ENCLOSURE_NODES)
+                return false;
+
+            final Vec3 to = pending.poll();
+            for (Direction direction : DIRECTIONS) {
+                final Vec3 loc = neighbour(to, direction);
+                if (loc == null || visited.contains(blockKey(loc)) || !MainPathFinder.isConnected(loc, to))
+                    continue;
+                if (this.pathHubByLocation.containsKey(blockKey(loc)))
+                    return false;
+
+                visited.add(blockKey(loc));
+                pending.add(loc);
+            }
+        }
+        return true;
+    }
+
+    private static Vec3 neighbour(final Vec3 from, final Direction direction) {
+        final int blockX = Mth.floor(from.x) + direction.getStepX();
+        final int blockY = Mth.floor(from.y) + direction.getStepY();
+        final int blockZ = Mth.floor(from.z) + direction.getStepZ();
+        final double feet = standingHeight(blockX, blockY, blockZ);
+        return Double.isNaN(feet) ? null : new Vec3(blockX + 0.5, feet, blockZ + 0.5);
+    }
+
+    private static double stepCost(final PathHub from, final Vec3 to) {
+        return from.getCurrentCost() + from.getLoc().distanceTo(to) + HOP_COST;
+    }
+
+    private PathHub putHub(final long key, final Vec3 loc, final PathHub parent, final PathHub neighbour, final double cost) {
+        final double sqDist = loc.distanceToSqr(this.endExact);
+        final double score = cost + Math.sqrt(sqDist) * this.heuristicWeight;
+        final PathHub hub = new PathHub(loc, parent, neighbour, sqDist, cost, score, this.nextSequence++);
+        this.workingPathHubList.add(hub);
+        this.pathHubByLocation.put(key, hub);
+        return hub;
     }
 
     private static long blockKey(final Vec3 loc) {
@@ -388,8 +444,7 @@ public class PathFinder implements IMinecraft {
     public static class CompareHub implements Comparator<PathHub> {
         @Override
         public int compare(final PathHub o1, final PathHub o2) {
-            int scoreComparison = Double.compare(o1.getSqDist() + o1.getMaxCost(),
-                    o2.getSqDist() + o2.getMaxCost());
+            int scoreComparison = Double.compare(o1.getScore(), o2.getScore());
             return scoreComparison != 0
                     ? scoreComparison
                     : Long.compare(o1.getSequence(), o2.getSequence());
