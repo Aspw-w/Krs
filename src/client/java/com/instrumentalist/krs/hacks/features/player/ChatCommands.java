@@ -8,7 +8,10 @@ import com.instrumentalist.krs.utils.input.Keys;
 public class ChatCommands extends Module {
 
     @Setting
-    public static final TextValue prefix = new TextValue("Prefix", ".");
+    public static final TextValue prefix = new TextValue("Command Prefix", ".");
+
+    @Setting
+    public static final TextValue ircPrefix = new TextValue("IRC Prefix", "@");
 
     public ChatCommands() {
         super("Chat Commands", ModuleCategory.Player, Keys.KEY_UNKNOWN, false, false);

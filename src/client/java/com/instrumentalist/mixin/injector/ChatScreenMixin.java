@@ -5,6 +5,7 @@ import com.instrumentalist.krs.hacks.ModuleManager;
 import com.instrumentalist.krs.hacks.features.player.ChatCommands;
 import com.instrumentalist.krs.hacks.features.render.Interface;
 import com.instrumentalist.krs.utils.input.Keys;
+import com.instrumentalist.krs.utils.network.Yomi;
 import com.instrumentalist.krs.utils.render.VanillaHudStyle;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -59,9 +60,17 @@ public abstract class ChatScreenMixin extends Screen implements IMinecraft {
 
     @Inject(method = "handleChatInput", at = @At("HEAD"), cancellable = true)
     private void chatCommandHook(String message, boolean addToHistory, CallbackInfo ci) {
-        if (ModuleManager.getModuleState(ChatCommands.class) && message.startsWith(ChatCommands.prefix.get())) {
+        if (!ModuleManager.getModuleState(ChatCommands.class))
+            return;
+
+        String ircPrefix = ChatCommands.ircPrefix.get();
+        if (message.startsWith(ChatCommands.prefix.get())) {
             ci.cancel();
             ModuleRenderable.executeCommand(message.substring(ChatCommands.prefix.get().length()), true);
+            mc.gui.hud.getChat().addRecentChat(message);
+        } else if (!ircPrefix.isEmpty() && message.startsWith(ircPrefix)) {
+            ci.cancel();
+            Yomi.send(message.substring(ircPrefix.length()));
             mc.gui.hud.getChat().addRecentChat(message);
         }
     }

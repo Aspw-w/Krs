@@ -9,6 +9,7 @@ import com.instrumentalist.krs.utils.ChatUtil;
 import com.instrumentalist.krs.utils.network.FileUtil;
 import com.instrumentalist.krs.utils.render.custommodel.ModelDownloader;
 import com.instrumentalist.krs.utils.network.WebAccessUtil;
+import com.instrumentalist.krs.utils.network.Yomi;
 import com.instrumentalist.krs.utils.NotificationManager;
 import com.instrumentalist.krs.utils.nanovg.NanoVGManager;
 import com.instrumentalist.krs.utils.render.GraphicsApiCompatibility;
@@ -70,6 +71,7 @@ public class Client implements IMinecraft {
         ChatUtil.showLog("Loaded config");
 
         FileUtil.INSTANCE.updateCheckAsync();
+        Yomi.start();
 
         ChatUtil.showLog("Loaded Krs Client " + clientVersion);
         loaded = true;
@@ -84,6 +86,7 @@ public class Client implements IMinecraft {
         shutdownStep("modules", ModuleManager::shutdown);
         shutdownStep("configuration network executor", FileUtil.INSTANCE::shutdown);
         shutdownStep("web executor", WebAccessUtil::shutdown);
+        shutdownStep("yomi connection", Yomi::shutdown);
         shutdownStep("notifications", () -> {
             if (notificationManager != null)
                 notificationManager.clear();
