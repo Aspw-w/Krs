@@ -1,4 +1,4 @@
-# Krs Client (26.3)
+# Krs Client (26.4)
 
 ### [Join the client discord server](https://discord.gg/nMTEzHcwSW)
 
