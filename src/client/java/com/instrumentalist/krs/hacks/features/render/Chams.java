@@ -3,21 +3,30 @@ package com.instrumentalist.krs.hacks.features.render;
 import com.instrumentalist.krs.hacks.Module;
 import com.instrumentalist.krs.hacks.ModuleCategory;
 import com.instrumentalist.krs.hacks.ModuleManager;
+import com.instrumentalist.krs.hacks.features.dev.DevFeatures;
 import com.instrumentalist.krs.utils.input.Keys;
 import com.instrumentalist.krs.utils.value.BooleanValue;
 import com.instrumentalist.mixin.oringo.IEntityRenderState;
 import com.mojang.blaze3d.vertex.PoseStack;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.blockentity.state.ChestRenderState;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.properties.ChestType;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
@@ -38,6 +47,8 @@ public class Chams extends Module {
     private static final BooleanValue chests = new BooleanValue("Chests", true);
 
     private static final double NEAREST_DISTANCE = 0.1;
+    private static final double CHEST_VIEW_DISTANCE = 64.0;
+    private static final LongOpenHashSet EXTRACTED_CHESTS = new LongOpenHashSet();
     private static final double LAYER_MARGIN = 1.01;
     private static final Comparator<Layer> LAYER_ORDER = Comparator.comparingDouble(layer -> layer.front);
     private static final ArrayList<Layer> LAYERS = new ArrayList<>();
@@ -67,8 +78,45 @@ public class Chams extends Module {
         LEVEL_BOB.identity();
     }
 
-    public static boolean disablesSmartCull() {
-        return ModuleManager.getModuleState(Chams.class) && chests.get();
+    public static boolean isVisibleThroughWalls(Entity entity, Frustum frustum, double camX, double camY, double camZ, float partialTicks) {
+        return ModuleManager.getModuleState(Chams.class)
+                && isTarget(entity)
+                && !DevFeatures.shouldHideEntity(entity)
+                && entity.shouldRender(camX, camY, camZ)
+                && frustum.isVisible(entity.getInterpolatedBoundingBox(partialTicks).inflate(0.5));
+    }
+
+    public static void extractHiddenChests(ClientLevel level, BlockEntityRenderDispatcher dispatcher, Vec3 camera, Frustum frustum, float partialTicks, LevelRenderState output) {
+        if (!ModuleManager.getModuleState(Chams.class) || !chests.get())
+            return;
+
+        EXTRACTED_CHESTS.clear();
+        for (BlockEntityRenderState state : output.blockEntityRenderStates) {
+            if (state instanceof ChestRenderState)
+                EXTRACTED_CHESTS.add(state.blockPos.asLong());
+        }
+
+        int minX = SectionPos.blockToSectionCoord(camera.x - CHEST_VIEW_DISTANCE);
+        int maxX = SectionPos.blockToSectionCoord(camera.x + CHEST_VIEW_DISTANCE);
+        int minZ = SectionPos.blockToSectionCoord(camera.z - CHEST_VIEW_DISTANCE);
+        int maxZ = SectionPos.blockToSectionCoord(camera.z + CHEST_VIEW_DISTANCE);
+        for (int x = minX; x <= maxX; x++) {
+            for (int z = minZ; z <= maxZ; z++) {
+                if (!level.hasChunk(x, z))
+                    continue;
+
+                for (BlockEntity blockEntity : level.getChunk(x, z).getBlockEntities().values()) {
+                    if (!(blockEntity instanceof ChestBlockEntity)
+                            || EXTRACTED_CHESTS.contains(blockEntity.getBlockPos().asLong())
+                            || !frustum.isVisible(new AABB(blockEntity.getBlockPos()).inflate(1.0)))
+                        continue;
+
+                    BlockEntityRenderState state = dispatcher.tryExtractRenderState(blockEntity, partialTicks, null, false);
+                    if (state != null)
+                        output.blockEntityRenderStates.add(state);
+                }
+            }
+        }
     }
 
     public static void prepareFrame(LevelRenderState levelState) {

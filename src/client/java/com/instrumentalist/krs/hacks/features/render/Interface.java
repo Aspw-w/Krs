@@ -87,6 +87,7 @@ public class Interface extends Module {
     private static final int MINIMAP_REBUILD_DRIFT_BLOCKS = 8;
     private static final int MINIMAP_TERRAIN_SAMPLES_PER_FRAME = 192;
     private static final int MINIMAP_TERRAIN_TEXTURE_SCALE = 4;
+    private static final int MINIMAP_TERRAIN_TEXTURE_ROWS_PER_FRAME = 69;
     private static final int MINIMAP_TERRAIN_BLEND_COLOR_DISTANCE = 52;
     private static final int MINIMAP_TERRAIN_BLEND_ALPHA_DISTANCE = 48;
     private static final long MINIMAP_TERRAIN_REFRESH_NANOS = 5_000_000_000L;
@@ -379,6 +380,7 @@ public class Interface extends Module {
     private int minimapTerrainBuildPlayerBlockY;
     private int minimapTerrainDirtyCount;
     private int minimapTerrainDirtyCursor;
+    private int minimapTerrainTextureRow;
     private boolean minimapViewInitialized;
     private double minimapViewX;
     private double minimapViewZ;
@@ -1980,7 +1982,9 @@ public class Interface extends Module {
         if (!hasTexture) {
             minimapTerrainTextureReady = false;
             if (minimapTerrainDataReady && !minimapTerrainBuildInProgress) {
-                uploadMinimapTerrainTexture(vg, minimapTerrainColors);
+                minimapTerrainTextureRow = 0;
+                fillMinimapTerrainTexture(minimapTerrainColors, minimapTerrainTextureResolution());
+                uploadMinimapTerrainTexture(vg);
                 return;
             }
             minimapTerrainDirty = true;
@@ -2015,8 +2019,11 @@ public class Interface extends Module {
         int sampleBudget = minimapTerrainTextureReady
                 ? MINIMAP_TERRAIN_SAMPLES_PER_FRAME
                 : MINIMAP_TERRAIN_SAMPLES_PER_FRAME * 2;
-        processMinimapTerrainBuild(level, sampleBudget);
-        if (minimapTerrainDirtyCursor < minimapTerrainDirtyCount)
+        if (minimapTerrainDirtyCursor < minimapTerrainDirtyCount) {
+            processMinimapTerrainBuild(level, sampleBudget);
+            return;
+        }
+        if (!fillMinimapTerrainTexture(minimapTerrainBuildColors, MINIMAP_TERRAIN_TEXTURE_ROWS_PER_FRAME))
             return;
 
         int[] previousColors = minimapTerrainColors;
@@ -2029,7 +2036,7 @@ public class Interface extends Module {
         minimapTerrainBuildInProgress = false;
         minimapTerrainDataReady = true;
         minimapTerrainDirty = false;
-        uploadMinimapTerrainTexture(vg, minimapTerrainColors);
+        uploadMinimapTerrainTexture(vg);
     }
 
     private void startMinimapTerrainBuild(int centerBlockX, int centerBlockZ, int playerBlockY, boolean reuseCachedTerrain) {
@@ -2038,6 +2045,7 @@ public class Interface extends Module {
         minimapTerrainBuildPlayerBlockY = playerBlockY;
         minimapTerrainDirtyCount = 0;
         minimapTerrainDirtyCursor = 0;
+        minimapTerrainTextureRow = 0;
         minimapTerrainBuildInProgress = true;
 
         int resolution = minimapTerrainResolution();
@@ -2096,11 +2104,13 @@ public class Interface extends Module {
         }
     }
 
-    private void uploadMinimapTerrainTexture(NVGU vg, int[] colors) {
-        minimapTerrainBuffer.clear();
+    private boolean fillMinimapTerrainTexture(int[] colors, int rows) {
+        if (minimapTerrainTextureRow == 0)
+            minimapTerrainBuffer.clear();
         int sourceResolution = minimapTerrainResolution();
         int textureResolution = minimapTerrainTextureResolution();
-        for (int textureZ = 0; textureZ < textureResolution; textureZ++) {
+        int endRow = Math.min(textureResolution, minimapTerrainTextureRow + rows);
+        for (int textureZ = minimapTerrainTextureRow; textureZ < endRow; textureZ++) {
             for (int textureX = 0; textureX < textureResolution; textureX++) {
                 putRgba(
                         minimapTerrainBuffer,
@@ -2108,6 +2118,12 @@ public class Interface extends Module {
                 );
             }
         }
+        minimapTerrainTextureRow = endRow;
+        return endRow == textureResolution;
+    }
+
+    private void uploadMinimapTerrainTexture(NVGU vg) {
+        int textureResolution = minimapTerrainTextureResolution();
         minimapTerrainBuffer.flip();
         vg.createOrUpdateTextureRGBA(
                 "krs_minimap_terrain",

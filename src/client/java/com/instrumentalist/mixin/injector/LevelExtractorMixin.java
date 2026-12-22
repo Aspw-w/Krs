@@ -1,11 +1,13 @@
 package com.instrumentalist.mixin.injector;
 
 import com.instrumentalist.krs.hacks.ModuleManager;
+import com.instrumentalist.krs.hacks.features.render.Chams;
 import com.instrumentalist.krs.hacks.features.render.LegacyRenderer;
 import com.instrumentalist.krs.hacks.features.render.NoRender;
 import com.instrumentalist.krs.hacks.features.player.Freecam;
 import com.instrumentalist.krs.utils.math.TimerUtil;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.world.entity.Entity;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -15,6 +17,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.extract.LevelExtractor;
 import net.minecraft.core.BlockPos;
@@ -79,6 +82,22 @@ public abstract class LevelExtractorMixin {
 
         this.levelRenderState.cloudColor = LegacyRenderer.cloudColor(level, worldPartialTicks);
         this.levelRenderState.cloudHeight = LegacyRenderer.cloudHeight(level, this.levelRenderState.cloudHeight);
+    }
+
+    @Shadow
+    @Final
+    private LevelRenderer levelRenderer;
+
+    @Inject(method = "extract", at = @At("RETURN"))
+    private void krs$chamsHiddenChests(DeltaTracker deltaTracker, Camera camera, float worldPartialTicks, CallbackInfo ci) {
+        var level = Minecraft.getInstance().level;
+        if (level != null)
+            Chams.extractHiddenChests(level, this.levelRenderer.blockEntityRenderDispatcher(), camera.position(), camera.getCullFrustum(), worldPartialTicks, this.levelRenderState);
+    }
+
+    @ModifyReturnValue(method = "isEntityVisible", at = @At("RETURN"))
+    private boolean krs$chamsEntityVisibility(boolean original, Entity entity, Frustum frustum, double camX, double camY, double camZ, float partialTicks, long chunkFadeDuration) {
+        return original || Chams.isVisibleThroughWalls(entity, frustum, camX, camY, camZ, partialTicks);
     }
 
     @WrapOperation(method = {"extractVisibleEntities", "extractVisibleBlockEntities"}, at = @At(value = "INVOKE", target = "Lnet/minecraft/client/OptionInstance;get()Ljava/lang/Object;"))

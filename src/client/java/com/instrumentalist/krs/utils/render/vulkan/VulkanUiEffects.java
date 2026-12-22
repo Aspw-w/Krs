@@ -152,12 +152,17 @@ public final class VulkanUiEffects {
     private static GpuTextureView occluderView;
 
     private static final int BACKDROP_MARGIN = 128;
-    private static final int[] blurredRect = new int[4];
+    private static final int BLUR_REGION_LIMIT = 8;
+    private static final int[] neededRegions = new int[BLUR_REGION_LIMIT * 4];
+    private static final int[] blurredRegions = new int[BLUR_REGION_LIMIT * 4];
+    private static int neededRegionCount;
+    private static int blurredRegionCount;
+    private static int nextBlurredRegion;
     private static boolean sourceCaptured;
-    private static float boundsMinX;
-    private static float boundsMinY;
-    private static float boundsMaxX;
-    private static float boundsMaxY;
+    private static float boundsScaleX;
+    private static float boundsScaleY;
+    private static int boundsWidth;
+    private static int boundsHeight;
     private static float drawMinX;
     private static float drawMinY;
     private static float drawMaxX;
@@ -275,13 +280,13 @@ public final class VulkanUiEffects {
             }
 
             float blurRadius = clamp(request.blurRadius, 0f, 24f);
-            resetBounds();
+            resetBounds(target, frameWidth, frameHeight);
             for (int index = requestIndex, size = requests.size(); index < size; index++) {
                 Shader2DRenderer.BlurRequest candidate = requests.get(index);
                 if (isDrawableBlur(candidate) && Math.abs(clamp(candidate.blurRadius, 0f, 24f) - blurRadius) <= 0.001f)
                     includeBounds(candidate.x, candidate.y, candidate.width, candidate.height);
             }
-            ensureBackground(target, blurRadius, frameWidth, frameHeight, boundsMinX, boundsMinY, boundsMaxX, boundsMaxY);
+            ensureBackground(target, blurRadius);
             clearEffectData(frameWidth, frameHeight);
             int batchCount = 0;
             while (requestIndex < requests.size() && batchCount < BATCH_SIZE) {
@@ -350,7 +355,7 @@ public final class VulkanUiEffects {
 
     private static void drawGlass(float frameWidth, float frameHeight, VulkanUiTarget.Target target, List<Shader2DRenderer.GlassRequest> requests) {
         float blurRadius = 0f;
-        resetBounds();
+        resetBounds(target, frameWidth, frameHeight);
         for (int index = 0, size = requests.size(); index < size; index++) {
             Shader2DRenderer.GlassRequest request = requests.get(index);
             if (isDrawableGlass(request)) {
@@ -359,7 +364,7 @@ public final class VulkanUiEffects {
                 includeBounds(request.x - padding, request.y - padding, request.width + padding * 2f, request.height + padding * 2f);
             }
         }
-        ensureBackground(target, blurRadius, frameWidth, frameHeight, boundsMinX, boundsMinY, boundsMaxX, boundsMaxY);
+        ensureBackground(target, blurRadius);
         prepareOccluder(target);
 
         int requestIndex = 0;
@@ -404,7 +409,7 @@ public final class VulkanUiEffects {
     private static void drawConnectedGlass(float frameWidth, float frameHeight, VulkanUiTarget.Target target,
                                            List<Shader2DRenderer.ConnectedGlassRequest> requests) {
         float blurRadius = 0f;
-        resetBounds();
+        resetBounds(target, frameWidth, frameHeight);
         for (int index = 0, size = requests.size(); index < size; index++) {
             Shader2DRenderer.ConnectedGlassRequest request = requests.get(index);
             if (isDrawableConnectedGlass(request)) {
@@ -414,7 +419,7 @@ public final class VulkanUiEffects {
                         request.maxX - request.minX + padding * 2f, request.maxY - request.minY + padding * 2f);
             }
         }
-        ensureBackground(target, blurRadius, frameWidth, frameHeight, boundsMinX, boundsMinY, boundsMaxX, boundsMaxY);
+        ensureBackground(target, blurRadius);
         prepareOccluder(target);
 
         for (int index = 0, size = requests.size(); index < size; index++) {
@@ -566,20 +571,13 @@ public final class VulkanUiEffects {
         pass.draw(6, instanceCount, 0, 0);
     }
 
-    private static void ensureBackground(VulkanUiTarget.Target target, float blurRadius, float frameWidth, float frameHeight,
-                                         float minX, float minY, float maxX, float maxY) {
+    private static void ensureBackground(VulkanUiTarget.Target target, float blurRadius) {
         GpuDevice device = RenderSystem.getDevice();
         int width = target.width();
         int height = target.height();
         int downscale = blurDownscale(width, height);
         int blurWidth = Math.max(1, (width + downscale - 1) / downscale);
         int blurHeight = Math.max(1, (height + downscale - 1) / downscale);
-        float scaleX = width / frameWidth;
-        float scaleY = height / frameHeight;
-        int needLeft = Math.clamp((long) Math.floor(minX * scaleX) - BACKDROP_MARGIN, 0, width);
-        int needTop = Math.clamp((long) Math.floor(minY * scaleY) - BACKDROP_MARGIN, 0, height);
-        int needRight = Math.clamp((long) Math.ceil(maxX * scaleX) + BACKDROP_MARGIN, 0, width);
-        int needBottom = Math.clamp((long) Math.ceil(maxY * scaleY) + BACKDROP_MARGIN, 0, height);
         boolean sizeChanged = cachedWidth != width || cachedHeight != height;
         if (sourceTexture == null || sourceTexture.isClosed()
                 || sourceTexture.getWidth(0) != width || sourceTexture.getHeight(0) != height) {
@@ -597,13 +595,12 @@ public final class VulkanUiEffects {
         }
         if (!sourceCaptured || sizeChanged) {
             sourceCaptured = false;
-            blurredRect[2] = 0;
             blurCacheValid = false;
             cachedWidth = width;
             cachedHeight = height;
             cachedBlurRadius = -1f;
         }
-        if (needRight <= needLeft || needBottom <= needTop)
+        if (neededRegionCount == 0)
             return;
 
         if (!sourceCaptured) {
@@ -619,63 +616,102 @@ public final class VulkanUiEffects {
                 copyEncoder.copyTextureToTexture(target.colorTexture(), sourceTexture, 0, 0, 0, 0, 0, width, height);
             }
             sourceCaptured = true;
-            blurredRect[2] = 0;
             blurCacheValid = false;
         }
 
         if (blurRadius <= 0.01f)
             return;
         boolean sameRadius = blurCacheValid && Math.abs(cachedBlurRadius - blurRadius) <= 0.001f;
-        if (sameRadius && contains(blurredRect, needLeft, needTop, needRight, needBottom))
-            return;
-        if (!sameRadius)
-            blurredRect[2] = 0;
-        unionInto(blurredRect, needLeft, needTop, needRight, needBottom);
-
-        int blurLeft = Math.max(0, blurredRect[0] / downscale);
-        int blurTop = Math.max(0, blurredRect[1] / downscale);
-        int blurRight = Math.min(blurWidth, (blurredRect[2] + downscale - 1) / downscale);
-        int blurBottom = Math.min(blurHeight, (blurredRect[3] + downscale - 1) / downscale);
-        if (blurRight <= blurLeft || blurBottom <= blurTop)
-            return;
-        RenderPass.RenderArea blurArea = new RenderPass.RenderArea(blurLeft, blurHeight - blurBottom, blurRight - blurLeft, blurBottom - blurTop);
+        if (!sameRadius) {
+            blurredRegionCount = 0;
+            nextBlurredRegion = 0;
+        }
         CommandEncoder encoder = device.createCommandEncoder();
-        renderBlurPass(encoder, device, sourceView, pingView, blurArea, width, height, blurRadius, 1f, 0f);
-        renderBlurPass(encoder, device, pingView, pongView, blurArea, blurWidth, blurHeight, blurRadius / downscale, 0f, 1f);
+        for (int region = 0; region < neededRegionCount; region++) {
+            int offset = region * 4;
+            int left = neededRegions[offset];
+            int top = neededRegions[offset + 1];
+            int right = neededRegions[offset + 2];
+            int bottom = neededRegions[offset + 3];
+            if (isBlurred(left, top, right, bottom))
+                continue;
+
+            int blurLeft = left / downscale;
+            int blurTop = top / downscale;
+            int blurRight = Math.min(blurWidth, (right + downscale - 1) / downscale);
+            int blurBottom = Math.min(blurHeight, (bottom + downscale - 1) / downscale);
+            RenderPass.RenderArea blurArea = new RenderPass.RenderArea(blurLeft, blurHeight - blurBottom, blurRight - blurLeft, blurBottom - blurTop);
+            renderBlurPass(encoder, device, sourceView, pingView, blurArea, width, height, blurRadius, 1f, 0f);
+            renderBlurPass(encoder, device, pingView, pongView, blurArea, blurWidth, blurHeight, blurRadius / downscale, 0f, 1f);
+            System.arraycopy(neededRegions, offset, blurredRegions, nextBlurredRegion * 4, 4);
+            nextBlurredRegion = (nextBlurredRegion + 1) % BLUR_REGION_LIMIT;
+            blurredRegionCount = Math.min(BLUR_REGION_LIMIT, blurredRegionCount + 1);
+        }
         blurCacheValid = true;
         cachedBlurRadius = blurRadius;
     }
 
-    private static void resetBounds() {
-        boundsMinX = Float.POSITIVE_INFINITY;
-        boundsMinY = Float.POSITIVE_INFINITY;
-        boundsMaxX = Float.NEGATIVE_INFINITY;
-        boundsMaxY = Float.NEGATIVE_INFINITY;
+    private static void resetBounds(VulkanUiTarget.Target target, float frameWidth, float frameHeight) {
+        boundsWidth = target.width();
+        boundsHeight = target.height();
+        boundsScaleX = boundsWidth / frameWidth;
+        boundsScaleY = boundsHeight / frameHeight;
+        neededRegionCount = 0;
     }
 
     private static void includeBounds(float x, float y, float width, float height) {
-        boundsMinX = Math.min(boundsMinX, x);
-        boundsMinY = Math.min(boundsMinY, y);
-        boundsMaxX = Math.max(boundsMaxX, x + width);
-        boundsMaxY = Math.max(boundsMaxY, y + height);
-    }
-
-    private static boolean contains(int[] rect, int left, int top, int right, int bottom) {
-        return rect[2] > rect[0] && rect[0] <= left && rect[1] <= top && rect[2] >= right && rect[3] >= bottom;
-    }
-
-    private static void unionInto(int[] rect, int left, int top, int right, int bottom) {
-        if (rect[2] <= rect[0]) {
-            rect[0] = left;
-            rect[1] = top;
-            rect[2] = right;
-            rect[3] = bottom;
+        int left = Math.clamp((long) Math.floor(x * boundsScaleX) - BACKDROP_MARGIN, 0, boundsWidth);
+        int top = Math.clamp((long) Math.floor(y * boundsScaleY) - BACKDROP_MARGIN, 0, boundsHeight);
+        int right = Math.clamp((long) Math.ceil((x + width) * boundsScaleX) + BACKDROP_MARGIN, 0, boundsWidth);
+        int bottom = Math.clamp((long) Math.ceil((y + height) * boundsScaleY) + BACKDROP_MARGIN, 0, boundsHeight);
+        if (right <= left || bottom <= top)
             return;
+
+        while (neededRegionCount > 0) {
+            int nearest = 0;
+            long leastGrowth = Long.MAX_VALUE;
+            for (int region = 0; region < neededRegionCount; region++) {
+                int offset = region * 4;
+                long growth = area(Math.min(left, neededRegions[offset]), Math.min(top, neededRegions[offset + 1]),
+                        Math.max(right, neededRegions[offset + 2]), Math.max(bottom, neededRegions[offset + 3]))
+                        - area(neededRegions[offset], neededRegions[offset + 1], neededRegions[offset + 2], neededRegions[offset + 3])
+                        - area(left, top, right, bottom);
+                if (growth < leastGrowth) {
+                    leastGrowth = growth;
+                    nearest = region;
+                }
+            }
+            if (leastGrowth > 0L && neededRegionCount < BLUR_REGION_LIMIT)
+                break;
+
+            int offset = nearest * 4;
+            left = Math.min(left, neededRegions[offset]);
+            top = Math.min(top, neededRegions[offset + 1]);
+            right = Math.max(right, neededRegions[offset + 2]);
+            bottom = Math.max(bottom, neededRegions[offset + 3]);
+            neededRegionCount--;
+            System.arraycopy(neededRegions, neededRegionCount * 4, neededRegions, offset, 4);
         }
-        rect[0] = Math.min(rect[0], left);
-        rect[1] = Math.min(rect[1], top);
-        rect[2] = Math.max(rect[2], right);
-        rect[3] = Math.max(rect[3], bottom);
+
+        int offset = neededRegionCount++ * 4;
+        neededRegions[offset] = left;
+        neededRegions[offset + 1] = top;
+        neededRegions[offset + 2] = right;
+        neededRegions[offset + 3] = bottom;
+    }
+
+    private static long area(int left, int top, int right, int bottom) {
+        return (long) (right - left) * (bottom - top);
+    }
+
+    private static boolean isBlurred(int left, int top, int right, int bottom) {
+        for (int region = 0; region < blurredRegionCount; region++) {
+            int offset = region * 4;
+            if (blurredRegions[offset] <= left && blurredRegions[offset + 1] <= top
+                    && blurredRegions[offset + 2] >= right && blurredRegions[offset + 3] >= bottom)
+                return true;
+        }
+        return false;
     }
 
     private static void renderBlurPass(CommandEncoder encoder, GpuDevice device, GpuTextureView source, GpuTextureView destination,
