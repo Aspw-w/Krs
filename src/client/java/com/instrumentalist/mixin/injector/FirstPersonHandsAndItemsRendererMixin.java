@@ -36,6 +36,7 @@ import com.instrumentalist.krs.utils.render.custommodel.CustomModelRenderer;
 import java.util.Locale;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
+import org.joml.Vector3fc;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import com.instrumentalist.krs.utils.render.FirstPersonItemOverrides;
@@ -704,10 +705,21 @@ public abstract class FirstPersonHandsAndItemsRendererMixin implements IMinecraf
                 .scale(0.4F);
 
         if (!renderState.usesBlockLight()) {
+            ItemStackRenderState.LayerRenderState layer = renderState.firstLayer();
+            if (layer.specialRenderer != null)
+                return;
+            for (Vector3fc corner : layer.extents.get()) {
+                if (Math.abs(corner.z() - 0.5F) > 0.04F)
+                    return;
+            }
+
             if (stack.is(Items.FISHING_ROD) || stack.is(Items.CARROT_ON_A_STICK) || stack.is(Items.WARPED_FUNGUS_ON_A_STICK))
                 transform.rotateY((float) Math.PI);
 
             this.applyLegacyFlatItem(transform, direction);
+
+            if (direction == -1 && layer.itemTransform.rotation().equals(0.0F, -90.0F, 25.0F))
+                transform.rotateY((float) Math.PI);
         } else if (stack.getItem() instanceof BlockItem blockItem) {
             Block block = blockItem.getBlock();
 
@@ -716,7 +728,7 @@ public abstract class FirstPersonHandsAndItemsRendererMixin implements IMinecraf
                 transform.rotateY((float) Math.toRadians(direction * 90.0F));
 
             if (block instanceof StairBlock || block instanceof FenceGateBlock || block instanceof WallBlock)
-                transform.rotateY((float) Math.toRadians(direction * 90.0F));
+                transform.rotateY((float) Math.toRadians(90.0F));
             else if (block instanceof FurnaceBlock || block instanceof DispenserBlock || block instanceof CarvedPumpkinBlock)
                 transform.rotateY((float) Math.PI);
         } else {
@@ -734,7 +746,7 @@ public abstract class FirstPersonHandsAndItemsRendererMixin implements IMinecraf
                 .rotateZ((float) Math.toRadians(direction * 335.0F))
                 .translate(direction * -0.9375F, -0.0625F, 0.0F)
                 .translate(direction * 0.5F, 0.5F, -0.03125F)
-                .rotateY((float) Math.PI);
+                .rotateY(direction == 1 ? (float) Math.PI : 0.0F);
     }
 
     @Unique

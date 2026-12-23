@@ -130,3 +130,8 @@ accessible	method	net/minecraft/client/Minecraft	startUseItem	()V
 
 accessible	method	net/minecraft/commands/SuggestionBox	<init>	(Lcom/mojang/brigadier/CommandDispatcher;)V
 accessible	field	net/minecraft/client/multiplayer/ClientLevel$ClientLevelData	isFlat	Z
+
+accessible	method	net/minecraft/client/renderer/item/ItemStackRenderState	firstLayer	()Lnet/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState;
+accessible	field	net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState	specialRenderer	Lnet/minecraft/client/renderer/special/SpecialModelRenderer;
+accessible	field	net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState	itemTransform	Lnet/minecraft/client/resources/model/cuboid/ItemTransform;
+accessible	field	net/minecraft/client/renderer/item/ItemStackRenderState$LayerRenderState	extents	Ljava/util/function/Supplier;
