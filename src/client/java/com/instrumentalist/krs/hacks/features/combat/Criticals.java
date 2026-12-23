@@ -85,7 +85,7 @@ public class Criticals extends Module {
         }
 
         boolean canSpoof = canSpoofGround(player);
-        if (canSpoof && player.onGround() && isInCombat() && !isDestroying()
+        if (canSpoof && player.onGround() && isInCombat() && !isDestroying() && !WeaponExploit.isDrawingInstantBow()
                 && mc.level.noCollision(player, player.getBoundingBox().move(0.0D, 2.0, 0.0D))) {
             hoverOffset = hoverOffset < 1 + 0.1 ? 2.0 : hoverOffset - 0.1;
             event.y += hoverOffset;

@@ -41,6 +41,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import com.instrumentalist.krs.hacks.features.combat.Reach;
+import com.instrumentalist.krs.hacks.features.combat.WeaponExploit;
 import net.minecraft.world.phys.AABB;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 
@@ -54,6 +55,11 @@ public abstract class LocalPlayerMixin extends Player {
 
     public LocalPlayerMixin(Level world, GameProfile gameProfile) {
         super(world, gameProfile);
+    }
+
+    @ModifyExpressionValue(method = "onSyncedDataUpdated", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/syncher/EntityDataAccessor;equals(Ljava/lang/Object;)Z", ordinal = 0))
+    private boolean krs$ignoreDelayedBowState(boolean original) {
+        return original && !WeaponExploit.isAutoBowCharging();
     }
 
     @ModifyConstant(method = "applyInput", constant = @Constant(floatValue = 0.5F))

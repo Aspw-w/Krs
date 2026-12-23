@@ -2,6 +2,7 @@ package com.instrumentalist.mixin.injector;
 
 import com.instrumentalist.krs.hacks.features.world.NoLoadingDelay;
 import com.instrumentalist.krs.hacks.features.player.FastPlace;
+import com.instrumentalist.krs.hacks.features.combat.WeaponExploit;
 import com.instrumentalist.krs.hacks.features.combat.AutoHeal;
 import com.instrumentalist.krs.hacks.features.combat.FastUse;
 import com.instrumentalist.krs.utils.IMinecraft;
@@ -208,7 +209,7 @@ public abstract class MinecraftMixin implements IMinecraft {
 
     @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
     private void airPlaceBeforeItemUse(CallbackInfo ci) {
-        if (FastUse.shouldBlockUse() || AutoHeal.shouldBlockUse()) {
+        if (FastUse.shouldBlockUse() || AutoHeal.shouldBlockUse() || WeaponExploit.shouldBlockUse()) {
             ci.cancel();
             return;
         }

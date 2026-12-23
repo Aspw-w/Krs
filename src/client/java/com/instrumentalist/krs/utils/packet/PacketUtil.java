@@ -14,6 +14,7 @@ import org.slf4j.Logger;
 public class PacketUtil implements IMinecraft {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final ThreadLocal<Set<Packet<?>>> SILENT_PACKETS = new ThreadLocal<>();
+    private static boolean batching;
 
     public static void sendPacket(Packet<?> packet) {
         ClientPacketListener networkHandler = mc.getConnection();
@@ -42,6 +43,23 @@ public class PacketUtil implements IMinecraft {
             if (packetsForThread.isEmpty())
                 SILENT_PACKETS.remove();
         }
+    }
+
+    public static void sendBatch(Runnable sends) {
+        ClientPacketListener networkHandler = mc.getConnection();
+        if (networkHandler == null) return;
+
+        batching = true;
+        try {
+            sends.run();
+        } finally {
+            batching = false;
+            networkHandler.getConnection().flushChannel();
+        }
+    }
+
+    public static boolean isBatching() {
+        return batching && mc.isSameThread();
     }
 
     public static boolean consumeSilentPacket(Packet<?> packet) {

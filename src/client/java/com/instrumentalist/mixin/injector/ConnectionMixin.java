@@ -23,6 +23,7 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import javax.crypto.Cipher;
@@ -71,6 +72,11 @@ public abstract class ConnectionMixin implements IConnection {
 
         MovePlayerPacketFixer.beforeSend(this, event.packet, extra -> original.call(extra, null));
         original.call(event.packet, listener);
+    }
+
+    @ModifyArg(method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/Connection;send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;Z)V"), index = 2)
+    private boolean krs$holdFlushWhileBatching(boolean flush) {
+        return flush && !PacketUtil.isBatching();
     }
 
     @Inject(method = "send(Lnet/minecraft/network/protocol/Packet;)V", at = @At("HEAD"), cancellable = true)
