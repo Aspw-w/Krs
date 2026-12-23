@@ -3,8 +3,8 @@ package com.instrumentalist.krs.utils;
 import com.instrumentalist.krs.hacks.ModuleManager;
 import com.instrumentalist.krs.hacks.features.movement.InventoryMove;
 import com.instrumentalist.krs.screen.CustomTitleScreen;
+import com.instrumentalist.krs.screen.MapScreen;
 import com.instrumentalist.krs.screen.NanoVGClickGuiScreen;
-import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Options;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -14,13 +14,12 @@ import xyz.breadloaf.imguimc.imgui.ImguiLoader;
 
 public final class GuiInputBlocker implements IMinecraft {
     private static boolean closingDebugScreen;
-    private static boolean physicalSneakDown;
 
     private GuiInputBlocker() {
     }
 
     public static boolean shouldBlockKeyboardNavigation(Screen screen) {
-        if (screen instanceof NanoVGClickGuiScreen || screen instanceof CustomTitleScreen)
+        if (screen instanceof NanoVGClickGuiScreen || screen instanceof MapScreen || screen instanceof CustomTitleScreen)
             return true;
         return screen != null && InventoryMove.canMoveFreely(screen) && !screen.isInputCaptured();
     }
@@ -54,26 +53,16 @@ public final class GuiInputBlocker implements IMinecraft {
                 || mc.gui.screen() instanceof NanoVGClickGuiScreen screen && screen.shouldBlockGameMovement();
     }
 
-    public static boolean shouldSyncNanoVGClickGuiMovementKeys() {
-        return mc.gui.screen() instanceof NanoVGClickGuiScreen screen && screen.shouldSyncGameMovementKeys();
+    public static boolean shouldSyncScreenMovementKeys() {
+        return mc.gui.screen() instanceof MapScreen
+                || mc.gui.screen() instanceof NanoVGClickGuiScreen screen && screen.shouldSyncGameMovementKeys();
     }
 
-    public static void syncNanoVGClickGuiMovementKeys() {
-        Options options = mc.options;
-        if (options == null) return;
+    public static void syncScreenMovementKeys() {
+        if (mc.options == null || !shouldSyncScreenMovementKeys()) return;
 
-        KeyMapping sneakKey = options.keyShift;
-        if (!shouldSyncNanoVGClickGuiMovementKeys()) {
-            physicalSneakDown = InputConstants.isKeyDown(sneakKey.key.getValue());
-            return;
-        }
-
-        boolean sneakDown = sneakKey.isDown();
         KeyMapping.setAll();
-        boolean sneakPressed = sneakKey.isDown();
-        if (sneakPressed && physicalSneakDown)
-            sneakKey.setDown(sneakDown);
-        physicalSneakDown = sneakPressed;
+        mc.options.keyShift.setDown(false);
     }
 
     public static boolean shouldBlockMinecraftKeyEvent(int keyCode) {

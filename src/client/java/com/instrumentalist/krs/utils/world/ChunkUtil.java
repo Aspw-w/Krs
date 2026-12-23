@@ -3,6 +3,7 @@ package com.instrumentalist.krs.utils.world;
 import com.instrumentalist.krs.utils.IMinecraft;
 import java.util.stream.Stream;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
@@ -12,6 +13,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 public enum ChunkUtil implements IMinecraft {;
 
@@ -64,6 +66,18 @@ public enum ChunkUtil implements IMinecraft {;
         }
 
         return chunks.build();
+    }
+
+    public static int getSurfaceY(ClientLevel level, int x, int z) {
+        int y = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
+        if (y >= level.getMinY())
+            return y;
+
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(x, 0, z);
+        y = getHighestNonEmptySectionYOffset(level.getChunk(x >> 4, z >> 4)) + 15;
+        while (y >= level.getMinY() && level.getBlockState(pos.setY(y)).isAir())
+            y--;
+        return y;
     }
 
     public static int getHighestNonEmptySectionYOffset(ChunkAccess chunk) {

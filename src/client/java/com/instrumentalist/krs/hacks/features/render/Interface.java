@@ -35,6 +35,7 @@ import com.instrumentalist.krs.utils.render.NanoVGTheme;
 import com.instrumentalist.krs.utils.render.RenderUtil;
 import com.instrumentalist.krs.utils.render.VanillaHudStyle;
 import com.instrumentalist.krs.utils.ServerAddressSpoof;
+import com.instrumentalist.krs.utils.world.ChunkUtil;
 import com.instrumentalist.krs.utils.value.*;
 import com.instrumentalist.krs.utils.math.Tuple;
 import com.instrumentalist.mixin.injector.ChatComponentAccessor;
@@ -62,7 +63,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.StainedGlassPaneBlock;
 import net.minecraft.world.level.block.TransparentBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -2089,7 +2089,7 @@ public class Interface extends Module {
             int rgba = 0;
 
             if (level.hasChunk(sampleX >> 4, sampleZ >> 4)) {
-                int surfaceY = level.getHeight(Heightmap.Types.WORLD_SURFACE, sampleX, sampleZ) - 1;
+                int surfaceY = ChunkUtil.getSurfaceY(level, sampleX, sampleZ);
                 if (surfaceY >= level.getMinY()) {
                     minimapTerrainSamplePos.set(sampleX, surfaceY, sampleZ);
                     rgba = getMinimapTerrainColor(
@@ -2223,7 +2223,7 @@ public class Interface extends Module {
         return colorDistanceSquared <= MINIMAP_TERRAIN_BLEND_COLOR_DISTANCE * MINIMAP_TERRAIN_BLEND_COLOR_DISTANCE;
     }
 
-    private static int getMinimapTerrainColor(ClientLevel level, BlockPos.MutableBlockPos pos, int surfaceY, int playerBlockY) {
+    public static int getMinimapTerrainColor(ClientLevel level, BlockPos.MutableBlockPos pos, int surfaceY, int playerBlockY) {
         int playerTopY = Math.min(surfaceY, playerBlockY + 16);
         int playerBottomY = Math.max(level.getMinY(), playerBlockY - 96);
         int color = scanMinimapTerrainColumn(level, pos, playerTopY, playerBottomY, playerBlockY);

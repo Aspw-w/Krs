@@ -897,7 +897,7 @@ public class NanoVGClickGuiScreen extends Screen {
 
     private boolean shouldBlockMovementForBackgroundScreen() {
         Screen backgroundScreen = getBackgroundScreen();
-        return backgroundScreen != null && !InventoryMove.canMoveFreely(backgroundScreen);
+        return backgroundScreen != null && !(backgroundScreen instanceof MapScreen) && !InventoryMove.canMoveFreely(backgroundScreen);
     }
 
     private void renderTitleBackdrop(NVGU vg, float width, float height) {

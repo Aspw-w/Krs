@@ -274,7 +274,7 @@ public abstract class MinecraftMixin implements IMinecraft {
     private void tickEvent(CallbackInfo ci) {
         TimerUtil.beginClientTick();
         krs$syncAllowCursorChanges();
-        GuiInputBlocker.syncNanoVGClickGuiMovementKeys();
+        GuiInputBlocker.syncScreenMovementKeys();
 
         if (!TimerUtil.selfTick || Client.eventManager == null || !Client.eventManager.hasListeners(TickEvent.class)
                 || NoLoadingDelay.isHiddenLoading())
