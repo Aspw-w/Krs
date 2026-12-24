@@ -9,6 +9,7 @@ import com.instrumentalist.krs.hacks.Module;
 import com.instrumentalist.krs.hacks.ModuleCategory;
 import com.instrumentalist.krs.utils.input.Keys;
 import com.instrumentalist.krs.utils.nanovg.NanoVGManager;
+import com.instrumentalist.krs.utils.render.RenderColors;
 import com.instrumentalist.krs.utils.render.RenderUtil;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.Vec3;
@@ -272,8 +273,8 @@ public class Trails extends Module {
             nvgLineTo(handle, rightX[i], rightY[i]);
         nvgClosePath(handle);
 
-        Color tail = withAlpha(mix(TAIL_COLOUR, HEAD_COLOUR, tailLife), tailAlpha);
-        Color tip = withAlpha(mix(TAIL_COLOUR, HEAD_COLOUR, headLife), headAlpha);
+        Color tail = RenderColors.withAlpha(mix(TAIL_COLOUR, HEAD_COLOUR, tailLife), tailAlpha);
+        Color tip = RenderColors.withAlpha(mix(TAIL_COLOUR, HEAD_COLOUR, headLife), headAlpha);
         NVGPaint paint = vg.createAndStorePaint();
         nvgLinearGradient(handle, screenX[start], screenY[start], screenX[end], screenY[end], vg.createAndStoreColour(tail), vg.createAndStoreColour(tip), paint);
         new NVGUColour(paint).apply(vg, NVGUColour.RenderType.FILL);
@@ -292,9 +293,5 @@ public class Trails extends Module {
                 Math.round(a.getGreen() * inverse + b.getGreen() * t),
                 Math.round(a.getBlue() * inverse + b.getBlue() * t)
         );
-    }
-
-    private static Color withAlpha(Color colour, int alpha) {
-        return new Color(colour.getRed(), colour.getGreen(), colour.getBlue(), Math.clamp(alpha, 0, 255));
     }
 }

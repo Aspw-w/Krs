@@ -12,6 +12,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.Vec3;
 import com.instrumentalist.krs.utils.input.Keys;
+import com.instrumentalist.krs.utils.move.MovementUtil;
 
 public class MovementFix extends Module {
     private static Input rawInput = Input.EMPTY;
@@ -105,7 +106,7 @@ public class MovementFix extends Module {
     public static boolean hasForwardImpulseForSprint(ClientInput input) {
         Input keyPresses = input != null ? input.keyPresses : correctedInput;
         if (Sprint.shouldSprintOmnidirectional())
-            return isMoving(keyPresses);
+            return MovementUtil.isMoving(keyPresses);
 
         if (shouldFixSprintCondition())
             return hasForwardImpulse(sprintConditionInput);
@@ -122,7 +123,7 @@ public class MovementFix extends Module {
     }
 
     private static Input fixStrafeInput(Input input, float targetYaw) {
-        if (input == null || !isMoving(input))
+        if (input == null || !MovementUtil.isMoving(input))
             return input == null ? Input.EMPTY : input;
 
         LocalPlayer player = mc.player;
@@ -136,10 +137,6 @@ public class MovementFix extends Module {
     private static int correctionSector(float movementYaw, float targetYaw) {
         float angle = Mth.wrapDegrees(movementYaw - targetYaw + 22.5F);
         return (int) (angle + 180.0F) / 45 % 8;
-    }
-
-    private static boolean isMoving(Input input) {
-        return input.forward() != input.backward() || input.left() != input.right();
     }
 
     private static boolean hasForwardImpulse(Input input) {

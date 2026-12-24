@@ -43,4 +43,8 @@ public final class RenderColors {
 
     private RenderColors() {
     }
+
+    public static Color alphaColor(int red, int green, int blue, int alpha) {
+        return new Color(red, green, blue, Math.clamp(alpha, 0, 255));
+    }
 }

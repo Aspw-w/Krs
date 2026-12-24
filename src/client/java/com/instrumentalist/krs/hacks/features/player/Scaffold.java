@@ -27,7 +27,6 @@ import com.instrumentalist.krs.utils.math.RotationScraper;
 import com.instrumentalist.krs.utils.math.TimerUtil;
 import com.instrumentalist.krs.utils.move.InputUtil;
 import com.instrumentalist.krs.utils.move.MovementUtil;
-import com.instrumentalist.krs.utils.packet.PacketUtil;
 import com.instrumentalist.krs.utils.render.BlockHighlight;
 import com.instrumentalist.krs.utils.value.BooleanValue;
 import com.instrumentalist.krs.utils.value.FloatValue;
@@ -187,7 +186,6 @@ public class Scaffold extends Module {
     private static final int OFFHAND_INVENTORY_INDEX = 40;
     private static final ArrayDeque<PendingPlacement> pendingPlacements = new ArrayDeque<>();
     private static boolean wasTowering = false;
-    private static boolean startedScaffold = false;
 
     private boolean once = false;
     private double jumpGround = 0.0;
@@ -289,7 +287,6 @@ public class Scaffold extends Module {
         checkGround = false;
         wasTowering = false;
         launchY = null;
-        startedScaffold = false;
         placedScaffoldBlock = false;
         lastPlacedScaffoldBlock = null;
         snapRotationResetPending = false;
@@ -715,7 +712,7 @@ public class Scaffold extends Module {
         if (!isMovingInput(input))
             return false;
 
-        Vec3 direction = getAutoSneakDirection(input);
+        Vec3 direction = getAutoInputDirection(input);
         if (direction.lengthSqr() <= 1.0E-6)
             return false;
 
@@ -725,12 +722,12 @@ public class Scaffold extends Module {
                 || wouldBeCloseToFallOff(position.add(direction.scale(distance)));
     }
 
-    private static Vec3 getAutoSneakDirection(Input input) {
+    private static Vec3 getAutoInputDirection(Input input) {
         var player = mc.player;
         if (player == null || !isMovingInput(input)) return Vec3.ZERO;
 
         float movementYaw = MovementFix.shouldFixMovement() ? MovementFix.getMovementYaw() : player.getYRot();
-        return MovementUtil.getHorizontalDirectionVector(getMovementDirection(movementYaw, input));
+        return MovementUtil.getHorizontalDirectionVector(MovementUtil.getMovementDirection(movementYaw, input));
     }
 
     private static double edgeCheckDistance() {
@@ -823,7 +820,7 @@ public class Scaffold extends Module {
     }
 
     private Vec3 projectAutoInputFixPosition(Vec3 position, Input input, double distance) {
-        Vec3 direction = getAutoInputFixDirection(input);
+        Vec3 direction = getAutoInputDirection(input);
         if (direction.lengthSqr() <= 1.0E-6)
             return position;
 
@@ -918,15 +915,6 @@ public class Scaffold extends Module {
         Vec3 motion = player.getDeltaMovement();
         double speed = MovementUtil.getSpeed(motion.x, motion.z);
         return Math.clamp(Math.max(speed * 2.0D + 0.15D, player.isSprinting() ? 0.55D : 0.4D), 0.25D, 0.85D);
-    }
-
-    private static Vec3 getAutoInputFixDirection(Input input) {
-        var player = mc.player;
-        if (player == null || !isMovingInput(input))
-            return Vec3.ZERO;
-
-        float movementYaw = MovementFix.shouldFixMovement() ? MovementFix.getMovementYaw() : player.getYRot();
-        return MovementUtil.getHorizontalDirectionVector(getMovementDirection(movementYaw, input));
     }
 
     private static void updateAutoSneak(boolean shouldSneak) {
@@ -1282,9 +1270,6 @@ public class Scaffold extends Module {
             wasTowering = false;
         }
 
-        if (wasTowering)
-            startedScaffold = true;
-
         if (updateTellyGroundKeepY) {
             launchY = player.blockPosition().getY();
         } else if (!shouldFreezeTellyKeepY(player)) {
@@ -1334,8 +1319,6 @@ public class Scaffold extends Module {
 
         if (!targetBlockReplaceable || placementTarget == null || !isRotationReadyForPlacement(placementTarget))
             return;
-
-        startedScaffold = true;
 
         if (!hypixelPlaced) {
             placeBlock(placementTarget);
@@ -2568,7 +2551,6 @@ public class Scaffold extends Module {
                 placedScaffoldBlock = true;
                 lastPlacedScaffoldBlock = new BlockPos(target.pos().getX(), target.pos().getY(), target.pos().getZ());
                 blockHighlight.flash(lastPlacedScaffoldBlock, HIGHLIGHT_HOLD_MILLIS);
-                startedScaffold = true;
                 if (shouldActivateTellyAfterPlaceNoHitCheck(player))
                     tellyAfterPlaceNoHitCheckActive = true;
                 clearMathPlacementTarget();
@@ -3362,7 +3344,7 @@ public class Scaffold extends Module {
         if (player == null) return 0.0f;
 
         if (MovementFix.shouldFixMovement())
-            return getMovementDirection(player.getYRot(), MovementFix.getRawInput());
+            return MovementUtil.getMovementDirection(player.getYRot(), MovementFix.getRawInput());
 
         return MovementUtil.getPlayerDirection();
     }
@@ -3381,31 +3363,7 @@ public class Scaffold extends Module {
             input = player.input != null ? player.input.keyPresses : Input.EMPTY;
         }
 
-        return isMovingInput(input) ? getMovementDirection(player.getYRot(), input) : null;
-    }
-
-    private static float getMovementDirection(float facingYaw, Input input) {
-        if (input == null)
-            return facingYaw;
-
-        float yaw = facingYaw;
-        float forwardMultiplier;
-
-        if (input.backward() && !input.forward()) {
-            yaw += 180f;
-            forwardMultiplier = -0.5f;
-        } else if (input.forward() && !input.backward()) {
-            forwardMultiplier = 0.5f;
-        } else {
-            forwardMultiplier = 1f;
-        }
-
-        if (input.left() && !input.right())
-            yaw -= 90f * forwardMultiplier;
-        if (input.right() && !input.left())
-            yaw += 90f * forwardMultiplier;
-
-        return (yaw % 360f + 360f) % 360f;
+        return isMovingInput(input) ? MovementUtil.getMovementDirection(player.getYRot(), input) : null;
     }
 
     private void faceHitPos(Vec3 hitPos, float speed) {
@@ -3489,28 +3447,8 @@ public class Scaffold extends Module {
         return scaffold != null && scaffold.tempEnabled && scaffold.shouldSuppressTellyNormalJumpSprint();
     }
 
-    public static int getHotbarStackSize() {
-        return hotbarStackSize;
-    }
-
-    public static void setHotbarStackSize(int value) {
-        hotbarStackSize = value;
-    }
-
     public static boolean getWasTowering() {
         return wasTowering;
-    }
-
-    public static void setWasTowering(boolean value) {
-        wasTowering = value;
-    }
-
-    public static boolean getStartedScaffold() {
-        return startedScaffold;
-    }
-
-    public static void setStartedScaffold(boolean value) {
-        startedScaffold = value;
     }
 
 }

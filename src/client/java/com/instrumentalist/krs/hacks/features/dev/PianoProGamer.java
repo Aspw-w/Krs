@@ -9,12 +9,12 @@ import com.instrumentalist.krs.utils.ChatUtil;
 import com.instrumentalist.krs.utils.math.BehaviorUtils;
 import com.instrumentalist.krs.utils.math.RandomUtil;
 import com.instrumentalist.krs.utils.packet.PacketUtil;
+import com.instrumentalist.krs.utils.rotation.RotationManager;
 import com.instrumentalist.krs.utils.value.BooleanValue;
 import com.instrumentalist.krs.utils.value.FloatValue;
 import com.instrumentalist.krs.utils.value.IntValue;
 import com.instrumentalist.krs.utils.value.TextValue;
 import net.minecraft.network.protocol.game.ServerboundInteractPacket;
-import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -224,12 +224,6 @@ public class PianoProGamer extends Module {
         setState(false);
     }
 
-    private boolean isAimedAt(PianoKey key) {
-        float yawDiff = Math.abs(Mth.wrapDegrees(Client.rotationManager.getRotationYaw() - key.yaw()));
-        float pitchDiff = Math.abs(Client.rotationManager.getRotationPitch() - key.pitch());
-        return yawDiff <= 0.75f && pitchDiff <= 0.75f;
-    }
-
     private boolean rightClick(Step step) {
         Entity target = findTarget(step.keyIndex());
         if (target == null) {
@@ -270,23 +264,12 @@ public class PianoProGamer extends Module {
         if (mc.player == null) return fallback;
 
         Vec3 eyePos = mc.player.getEyePosition();
-        Vec3 lookVec = getLookVecFromRotations(
+        Vec3 lookVec = RotationManager.getLookVecFromRotations(
                 Client.rotationManager.getRotationYaw(),
                 Client.rotationManager.getRotationPitch()
         );
         Optional<Vec3> hitPos = target.getBoundingBox().inflate(0.1D).clip(eyePos, eyePos.add(lookVec.scale(128.0D)));
         return hitPos.map(vec3 -> vec3.subtract(target.position())).orElse(fallback);
-    }
-
-    private Vec3 getLookVecFromRotations(float yaw, float pitch) {
-        float yawRad = (float) Math.toRadians(yaw);
-        float pitchRad = (float) Math.toRadians(pitch);
-
-        float x = -Mth.cos(pitchRad) * Mth.sin(yawRad);
-        float y = -Mth.sin(pitchRad);
-        float z = Mth.cos(pitchRad) * Mth.cos(yawRad);
-
-        return new Vec3(x, y, z);
     }
 
     private List<Step> parseSong(String input) {

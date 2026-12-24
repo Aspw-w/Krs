@@ -3,6 +3,7 @@ package com.instrumentalist.krs.hacks.features.world;
 import com.instrumentalist.krs.hacks.Module;
 import com.instrumentalist.krs.hacks.ModuleCategory;
 import com.instrumentalist.krs.hacks.ModuleManager;
+import com.instrumentalist.krs.utils.render.IrisCompat;
 import com.instrumentalist.krs.utils.value.BooleanValue;
 import com.instrumentalist.krs.utils.value.FloatValue;
 import com.instrumentalist.krs.utils.world.BlockUtil;
@@ -15,7 +16,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import com.instrumentalist.krs.utils.input.Keys;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.Arrays;
 import java.util.Set;
@@ -27,7 +27,7 @@ public class Xray extends Module {
         @Override
         protected void onChanged(Boolean oldValue, Boolean newValue) {
             super.onChanged(oldValue, newValue);
-            refreshIrisShaderPackState();
+            irisShaderPackInUse = IrisCompat.isShaderPackInUse();
             reloadChunks();
         }
     };
@@ -40,7 +40,7 @@ public class Xray extends Module {
         @Override
         protected void onChanged(Float oldValue, Float newValue) {
             super.onChanged(oldValue, newValue);
-            refreshIrisShaderPackState();
+            irisShaderPackInUse = IrisCompat.isShaderPackInUse();
             reloadChunks();
         }
     };
@@ -59,7 +59,7 @@ public class Xray extends Module {
     @Override
     public void onEnable() {
         enabled = true;
-        refreshIrisShaderPackState();
+        irisShaderPackInUse = IrisCompat.isShaderPackInUse();
         if (mc.level == null) return;
         mc.levelExtractor.allChanged();
     }
@@ -233,16 +233,6 @@ public class Xray extends Module {
     private static void reloadChunks() {
         if (mc.level != null && ModuleManager.getModuleState(Xray.class))
             mc.levelExtractor.allChanged();
-    }
-
-    private static void refreshIrisShaderPackState() {
-        try {
-            Class<?> irisApi = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
-            Object instance = irisApi.getMethod("getInstance").invoke(null);
-            irisShaderPackInUse = (Boolean) irisApi.getMethod("isShaderPackInUse").invoke(instance);
-        } catch (Throwable ignored) {
-            irisShaderPackInUse = false;
-        }
     }
 
 }

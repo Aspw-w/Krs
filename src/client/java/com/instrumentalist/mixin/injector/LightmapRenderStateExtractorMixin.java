@@ -1,6 +1,5 @@
 package com.instrumentalist.mixin.injector;
 
-import com.instrumentalist.krs.hacks.ModuleManager;
 import com.instrumentalist.krs.hacks.features.render.LegacyRenderer;
 import com.instrumentalist.krs.hacks.features.render.NoRender;
 import com.instrumentalist.krs.hacks.features.render.FullBright;

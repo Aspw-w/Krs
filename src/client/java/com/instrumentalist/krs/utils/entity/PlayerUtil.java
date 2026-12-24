@@ -9,6 +9,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.network.protocol.game.ServerboundPunchPacket;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -30,16 +32,12 @@ public final class PlayerUtil implements IMinecraft {
         return spoofing;
     }
 
-    public void setSpoofing(boolean spoofing) {
-        this.spoofing = spoofing;
-    }
-
     public Integer getSpoofSlot() {
         return spoofSlot;
     }
 
-    public void setSpoofSlot(Integer spoofSlot) {
-        this.spoofSlot = spoofSlot;
+    public ItemStack getSpoofStack(Player player) {
+        return player == null || !hasVisualSpoofSlot() ? null : player.getInventory().getItem(spoofSlot);
     }
 
     public boolean hasVisualSpoofSlot() {
@@ -63,10 +61,6 @@ public final class PlayerUtil implements IMinecraft {
             gameMode.stopDestroyBlock();
     }
 
-    public void nukeBlockWithPacket(BlockHitResult rayTraceResult) {
-        nukeBlockWithPacket(rayTraceResult, "Packet");
-    }
-
     public void nukeBlockWithPacket(BlockHitResult rayTraceResult, String swingOrderMode) {
         var direction = rayTraceResult.getDirection();
         var blockPos = rayTraceResult.getBlockPos();
@@ -82,14 +76,6 @@ public final class PlayerUtil implements IMinecraft {
                 blockPos,
                 direction
         ));
-    }
-
-    public void destroyBlock(BlockPos pos) {
-        destroyBlock(blockHitResult(pos));
-    }
-
-    public void destroyBlock(BlockHitResult rayTraceResult) {
-        destroyBlock(rayTraceResult, "Normal");
     }
 
     public void destroyBlock(BlockPos pos, String swingOrderMode) {

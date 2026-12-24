@@ -2,7 +2,6 @@ package com.instrumentalist.krs.hacks.features.dev;
 
 import com.instrumentalist.krs.utils.entity.PlayerUtil;
 
-
 import com.instrumentalist.krs.events.features.MotionEvent;
 import com.instrumentalist.krs.events.features.TickEvent;
 import com.instrumentalist.krs.events.features.UpdateEvent;

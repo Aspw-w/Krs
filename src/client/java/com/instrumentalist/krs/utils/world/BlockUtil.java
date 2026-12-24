@@ -28,4 +28,12 @@ public final class BlockUtil implements IMinecraft {
 
         return false;
     }
+
+    public static boolean touchesLiquid(BlockGetter level, BlockPos pos) {
+        for (Direction direction : DIRECTIONS) {
+            if (!level.getFluidState(pos.relative(direction)).isEmpty())
+                return true;
+        }
+        return false;
+    }
 }

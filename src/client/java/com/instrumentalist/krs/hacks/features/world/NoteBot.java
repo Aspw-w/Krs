@@ -98,7 +98,7 @@ public class NoteBot extends Module {
     private final Map<BlockPos, Integer> tuneHits = new LinkedHashMap<>();
     private CompletableFuture<Song> loadingSong;
     private Song song;
-    private Stage stage = Stage.Idle;
+    private Stage stage = Stage.IDLE;
     private long loadStartedAt;
     private int currentTick;
     private int tuneTickCounter;
@@ -119,7 +119,7 @@ public class NoteBot extends Module {
 
     @Override
     public String tag() {
-        if (stage == Stage.Playing && song != null)
+        if (stage == Stage.PLAYING && song != null)
             return currentTick + "/" + song.lastTick();
         return stage.displayName;
     }
@@ -141,7 +141,7 @@ public class NoteBot extends Module {
         activeBelowBlockDetection = instrumentDetect.get().equalsIgnoreCase("Below Block");
         boolean exactInstruments = activeExactInstruments;
         boolean shouldRoundOutOfRange = roundOutOfRange.get();
-        stage = Stage.Loading;
+        stage = Stage.LOADING;
         loadStartedAt = System.nanoTime();
         notifyPlayer("Loading " + path.getFileName() + "...");
         loadingSong = CompletableFuture.supplyAsync(() -> {
@@ -182,12 +182,12 @@ public class NoteBot extends Module {
         }
 
         switch (stage) {
-            case Loading -> pollSongLoad();
-            case SetUp -> setUpNoteBlocks();
-            case Tuning -> tuneNoteBlocks();
-            case WaitingToVerify -> waitToVerifyTuning();
-            case Playing -> playCurrentTick();
-            case Idle -> {
+            case LOADING -> pollSongLoad();
+            case SET_UP -> setUpNoteBlocks();
+            case TUNING -> tuneNoteBlocks();
+            case WAITING_TO_VERIFY -> waitToVerifyTuning();
+            case PLAYING -> playCurrentTick();
+            case IDLE -> {
             }
         }
     }
@@ -269,7 +269,7 @@ public class NoteBot extends Module {
         if (song.roundedOutOfRangeNotes() > 0)
             notifyPlayer("Rounded " + song.roundedOutOfRangeNotes() + " out-of-range note(s).");
 
-        stage = Stage.SetUp;
+        stage = Stage.SET_UP;
     }
 
     private void setUpNoteBlocks() {
@@ -291,7 +291,7 @@ public class NoteBot extends Module {
         int missingNotes = song.requirements().size() - noteBlockPositions.size();
         String missingSuffix = missingNotes > 0 ? "; " + missingNotes + " missing" : "";
         notifyPlayer("Mapped " + noteBlockPositions.size() + "/" + song.requirements().size() + " unique notes" + missingSuffix + ".");
-        stage = Stage.Tuning;
+        stage = Stage.TUNING;
     }
 
     private List<ScannedNoteBlock> scanForNoteBlocks() {
@@ -414,7 +414,7 @@ public class NoteBot extends Module {
             if (tunedSinceCheck) {
                 tunedSinceCheck = false;
                 waitTicks = recheckDelay.get();
-                stage = Stage.WaitingToVerify;
+                stage = Stage.WAITING_TO_VERIFY;
                 return;
             }
 
@@ -470,7 +470,7 @@ public class NoteBot extends Module {
         if (!prepareTuneHits())
             return;
 
-        stage = Stage.Tuning;
+        stage = Stage.TUNING;
     }
 
     private void startPlayback() {
@@ -480,7 +480,7 @@ public class NoteBot extends Module {
         }
 
         currentTick = 0;
-        stage = Stage.Playing;
+        stage = Stage.PLAYING;
         notifyPlayer("Tuning complete. Playing.");
     }
 
@@ -543,7 +543,7 @@ public class NoteBot extends Module {
             if (!prepareTuneHits())
                 return;
             tunedSinceCheck = false;
-            stage = Stage.Tuning;
+            stage = Stage.TUNING;
             notifyPlayer("Song finished; starting the next loop.");
             return;
         }
@@ -587,7 +587,7 @@ public class NoteBot extends Module {
         noteBlockPositions.clear();
         tuneHits.clear();
         song = null;
-        stage = Stage.Idle;
+        stage = Stage.IDLE;
         loadStartedAt = 0L;
         currentTick = 0;
         tuneTickCounter = 0;
@@ -629,12 +629,12 @@ public class NoteBot extends Module {
     }
 
     private enum Stage {
-        Idle("Idle"),
-        Loading("Loading"),
-        SetUp("Setup"),
-        Tuning("Tuning"),
-        WaitingToVerify("Verifying"),
-        Playing("Playing");
+        IDLE("Idle"),
+        LOADING("Loading"),
+        SET_UP("Setup"),
+        TUNING("Tuning"),
+        WAITING_TO_VERIFY("Verifying"),
+        PLAYING("Playing");
 
         private final String displayName;
 

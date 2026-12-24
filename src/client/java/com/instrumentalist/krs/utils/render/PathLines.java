@@ -46,16 +46,8 @@ public final class PathLines implements EventListener {
             lines[i] = new Line();
     }
 
-    public static void show(Object owner, Vec3 from, List<Vec3> path) {
-        INSTANCE.put(owner, owner, from, path, RenderColors.DEFAULT);
-    }
-
     public static void show(Object owner, Vec3 from, List<Vec3> path, Color color) {
         INSTANCE.put(owner, owner, from, path, color);
-    }
-
-    public static void show(Object owner, Object key, Vec3 from, List<Vec3> path) {
-        INSTANCE.put(owner, key, from, path, RenderColors.DEFAULT);
     }
 
     public static void show(Object owner, Object key, Vec3 from, List<Vec3> path, Color color) {

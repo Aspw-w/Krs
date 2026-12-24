@@ -5,7 +5,6 @@ import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL12;
 import org.lwjgl.opengl.GL13;
 import org.lwjgl.opengl.GL14;
-import org.lwjgl.opengl.GL15;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL33;
@@ -17,9 +16,6 @@ import java.nio.IntBuffer;
 
 public final class OpenGlCachedLayer {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final long MAX_FRAME_SAMPLE_NANOS = 100_000_000L;
-    private static final float ENTER_LAYER_RATIO = 0.7f;
-    private static final float LEAVE_LAYER_RATIO = 0.9f;
 
     private static final String VERTEX_SHADER = """
             #version 330 core
@@ -60,18 +56,12 @@ public final class OpenGlCachedLayer {
     private int width;
     private int height;
     private boolean valid;
-    private boolean layerMode;
-    private long lastFrameNanos;
-    private float averageFrameNanos;
-    private long nextRenderNanos;
+    private final CachedLayerTiming timing = new CachedLayerTiming();
 
-    public OpenGlCachedLayer() {
-    }
-
-    public void render(Runnable renderer, Runnable discard) {
+    public void render(Runnable renderer, Runnable discard, boolean cacheable) {
         long now = System.nanoTime();
-        boolean useLayer = updateMode(now);
-        if (failed || !useLayer) {
+        boolean useLayer = timing.updateMode(now);
+        if (failed || !useLayer || !cacheable) {
             valid = false;
             renderer.run();
             return;
@@ -93,22 +83,15 @@ public final class OpenGlCachedLayer {
         valid = false;
     }
 
-    private boolean updateMode(long now) {
-        if (lastFrameNanos != 0L) {
-            long sample = Math.min(MAX_FRAME_SAMPLE_NANOS, now - lastFrameNanos);
-            averageFrameNanos = averageFrameNanos == 0f ? sample : averageFrameNanos * 0.95f + sample * 0.05f;
+    public static void destroyProgram() {
+        if (program != 0) {
+            GL20.glDeleteProgram(program);
+            program = 0;
         }
-        lastFrameNanos = now;
-
-        if (averageFrameNanos == 0f)
-            return layerMode = false;
-
-        long interval = GraphicsApiCompatibility.displayRefreshIntervalNanos(now);
-        if (layerMode)
-            layerMode = averageFrameNanos < interval * LEAVE_LAYER_RATIO;
-        else
-            layerMode = averageFrameNanos < interval * ENTER_LAYER_RATIO;
-        return layerMode;
+        if (vertexArray != 0) {
+            GL30.glDeleteVertexArrays(vertexArray);
+            vertexArray = 0;
+        }
     }
 
     private void renderLayered(Runnable renderer, Runnable discard, long now) {
@@ -155,7 +138,7 @@ public final class OpenGlCachedLayer {
             try {
                 ensureProgram();
                 boolean resized = ensureTargets(viewportWidth, viewportHeight);
-                boolean redraw = resized || !valid || now >= nextRenderNanos;
+                boolean redraw = resized || !valid || timing.isRenderDue(now);
 
                 if (redraw) {
                     GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readFramebuffer);
@@ -178,7 +161,7 @@ public final class OpenGlCachedLayer {
                     valid = false;
                     GraphicsApiCompatibility.runDirectOpenGlLayer(viewportWidth, viewportHeight, backdropTexture, renderer);
                     valid = true;
-                    scheduleNextRender(now);
+                    timing.scheduleNextRender(now);
                 } else if (discard != null) {
                     discard.run();
                 }
@@ -227,20 +210,6 @@ public final class OpenGlCachedLayer {
                 GL13.glActiveTexture(activeTexture);
             }
         }
-    }
-
-    private void scheduleNextRender(long now) {
-        long interval = GraphicsApiCompatibility.displayRefreshIntervalNanos(now);
-        long next = nextRenderNanos;
-        if (next == 0L || now - next > interval * 4L) {
-            nextRenderNanos = now + interval;
-            return;
-        }
-
-        do {
-            next += interval;
-        } while (next <= now);
-        nextRenderNanos = next;
     }
 
     private boolean ensureTargets(int targetWidth, int targetHeight) {

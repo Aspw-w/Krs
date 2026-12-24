@@ -9,7 +9,6 @@ import com.instrumentalist.krs.utils.value.BooleanValue;
 import com.instrumentalist.krs.utils.value.ListValue;
 import com.instrumentalist.krs.utils.input.Keys;
 
-
 public class WorldTime extends Module {
 
     public WorldTime() {

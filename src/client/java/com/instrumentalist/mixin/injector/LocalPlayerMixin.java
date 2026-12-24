@@ -10,7 +10,6 @@ import com.instrumentalist.krs.hacks.features.exploit.Portal;
 import com.instrumentalist.krs.hacks.features.movement.*;
 import com.instrumentalist.krs.hacks.features.player.Phase;
 import com.instrumentalist.krs.hacks.features.player.Freecam;
-import com.instrumentalist.krs.utils.move.InputUtil;
 import com.instrumentalist.krs.utils.navigation.Navigator;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;

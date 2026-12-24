@@ -1,11 +1,11 @@
 package com.instrumentalist.krs.utils.network;
 
+import com.instrumentalist.krs.configs.ConfigManager;
 import com.mojang.blaze3d.Blaze3D;
 
 import com.instrumentalist.krs.utils.IMinecraft;
 import com.instrumentalist.krs.Client;
 import com.instrumentalist.krs.utils.ChatUtil;
-import net.minecraft.util.Util;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -85,33 +85,29 @@ public final class FileUtil implements IMinecraft {
         return latestClient;
     }
 
-    public void setLatestClient(boolean latestClient) {
-        this.latestClient = latestClient;
-    }
-
     public List<Path> getModuleFiles() {
-        return getJsonFiles("module_configs");
+        return getJsonFiles(ConfigManager.MODULE_CONFIG_DIR);
     }
 
     public List<Path> getBindFiles() {
-        return getJsonFiles("bind_configs");
+        return getJsonFiles(ConfigManager.BIND_CONFIG_DIR);
     }
 
     private List<Path> getJsonFiles(String folder) {
         long now = System.nanoTime();
-        CachedPaths cached = folder.equals("module_configs") ? moduleFiles : bindFiles;
+        CachedPaths cached = folder.equals(ConfigManager.MODULE_CONFIG_DIR) ? moduleFiles : bindFiles;
         if (now < cached.refreshAfterNanos())
             return cached.paths();
 
         synchronized (localConfigCacheLock) {
-            cached = folder.equals("module_configs") ? moduleFiles : bindFiles;
+            cached = folder.equals(ConfigManager.MODULE_CONFIG_DIR) ? moduleFiles : bindFiles;
             now = System.nanoTime();
             if (now < cached.refreshAfterNanos())
                 return cached.paths();
 
             List<Path> paths = scanJsonFiles(folder);
             CachedPaths refreshed = new CachedPaths(paths, System.nanoTime() + LOCAL_CONFIG_CACHE_NANOS);
-            if (folder.equals("module_configs"))
+            if (folder.equals(ConfigManager.MODULE_CONFIG_DIR))
                 moduleFiles = refreshed;
             else
                 bindFiles = refreshed;

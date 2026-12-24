@@ -1,7 +1,6 @@
 package com.instrumentalist.mixin.injector;
 
 import com.instrumentalist.krs.hacks.features.combat.Velocity;
-import com.instrumentalist.krs.hacks.ModuleManager;
 import com.instrumentalist.krs.hacks.features.movement.MovementFix;
 import com.instrumentalist.krs.hacks.features.exploit.LookTP;
 import com.instrumentalist.krs.hacks.features.exploit.Teleportation;

@@ -6,10 +6,7 @@ import com.instrumentalist.krs.Client;
 import com.instrumentalist.krs.events.features.UpdateEvent;
 import com.instrumentalist.krs.hacks.Module;
 import com.instrumentalist.krs.hacks.ModuleCategory;
-import com.instrumentalist.krs.utils.ChatUtil;
 import com.instrumentalist.krs.utils.math.MSTimer;
-import com.instrumentalist.krs.utils.packet.PacketUtil;
-import com.instrumentalist.krs.utils.value.BooleanValue;
 import com.instrumentalist.krs.utils.value.ListValue;
 import com.instrumentalist.krs.utils.input.Keys;
 

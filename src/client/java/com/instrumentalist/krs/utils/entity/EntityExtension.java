@@ -12,21 +12,11 @@ public final class EntityExtension {
     private EntityExtension() {
     }
 
-    public static float distanceToWithoutY(Entity self, Entity entity) {
-        float f = (float) (self.getX() - entity.getX());
-        float h = (float) (self.getZ() - entity.getZ());
-        return Mth.sqrt(f * f + h * h);
-    }
-
     public static float boundingDistanceTo(Entity self, Entity entity) {
         float f = (float) (self.getBoundingBox().getCenter().x - entity.getBoundingBox().getCenter().x);
         float g = (float) (self.getBoundingBox().getCenter().y - entity.getBoundingBox().getCenter().y);
         float h = (float) (self.getBoundingBox().getCenter().z - entity.getBoundingBox().getCenter().z);
         return Mth.sqrt(f * f + g * g + h * h);
-    }
-
-    public static double boxedDistanceTo(Entity entity, Entity other) {
-        return Math.sqrt(squaredBoxedDistanceTo(entity, other));
     }
 
     public static double squaredBoxedDistanceTo(Entity entity, Entity other) {

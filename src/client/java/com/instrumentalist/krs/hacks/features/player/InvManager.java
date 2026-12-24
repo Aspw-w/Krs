@@ -22,13 +22,11 @@ import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.item.alchemy.PotionContents;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.*;
-import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.GameType;
@@ -755,17 +753,10 @@ public class InvManager extends Module {
     }
 
     private double getSharpnessDamageBonus(ItemEnchantments itemEnchantments) {
-        int level = getEnchantmentLevel(itemEnchantments, Enchantments.SHARPNESS);
+        int level = ToolUtil.getEnchantmentLevel(itemEnchantments, Enchantments.SHARPNESS);
         if (level <= 0) return 0.0;
 
         return 1.0 + 0.5 * (level - 1);
-    }
-
-    private int getEnchantmentLevel(ItemEnchantments itemEnchantments, ResourceKey<Enchantment> enchantment) {
-        for (var entry : itemEnchantments.entrySet()) {
-            if (entry.getKey().is(enchantment)) return entry.getIntValue();
-        }
-        return 0;
     }
 
     private int nextItemDelay() {
@@ -816,10 +807,6 @@ public class InvManager extends Module {
 
     public static boolean getCleaning() {
         return cleaning;
-    }
-
-    public static void setCleaning(boolean value) {
-        cleaning = value;
     }
 
     private static final class ArmorCandidate {

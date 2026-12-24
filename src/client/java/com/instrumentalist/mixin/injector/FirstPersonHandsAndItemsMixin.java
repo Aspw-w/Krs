@@ -13,7 +13,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.FirstPersonHandsAndItems;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState;
-import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -29,7 +28,6 @@ import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * First person held item state. Split out of {@code ItemInHandRenderer} in 26.3; the rendering half lives in
@@ -72,15 +70,6 @@ public abstract class FirstPersonHandsAndItemsMixin implements ILegacyHeldItems 
     }
 
     @Unique
-    private ItemStack getFirstPersonSpoofStack(LocalPlayer player) {
-        Integer spoofSlot = PlayerUtil.INSTANCE.getSpoofSlot();
-        if (player == null || spoofSlot == null || spoofSlot < 0 || spoofSlot > 8)
-            return null;
-
-        return player.getInventory().getItem(spoofSlot);
-    }
-
-    @Unique
     private ItemStack getMainHandTarget(LocalPlayer player) {
         if (Freecam.isHotbarActive())
             return Freecam.getHotbarStack(Freecam.getHotbarSelectedSlot());
@@ -89,7 +78,7 @@ public abstract class FirstPersonHandsAndItemsMixin implements ILegacyHeldItems 
             return player.getMainHandItem();
 
         if (PlayerUtil.INSTANCE.getSpoofSlot() != null) {
-            ItemStack spoofedStack = getFirstPersonSpoofStack(player);
+            ItemStack spoofedStack = PlayerUtil.INSTANCE.getSpoofStack(player);
             return PlayerUtil.INSTANCE.getSpoofing() && spoofedStack != null ? spoofedStack : player.getMainHandItem();
         }
 
@@ -234,7 +223,7 @@ public abstract class FirstPersonHandsAndItemsMixin implements ILegacyHeldItems 
         } else if (PlayerUtil.INSTANCE.getSpoofSlot() != null && player != null) {
             ci.cancel();
 
-            ItemStack spoofedStack = getFirstPersonSpoofStack(player);
+            ItemStack spoofedStack = PlayerUtil.INSTANCE.getSpoofStack(player);
             ItemStack itemStack = PlayerUtil.INSTANCE.getSpoofing() && spoofedStack != null ? spoofedStack : player.getMainHandItem();
             boolean spoofStateActive = PlayerUtil.INSTANCE.getSpoofSlot() != null;
             updateSpoofedHeldItems(player, itemStack, spoofStateActive);
@@ -399,7 +388,7 @@ public abstract class FirstPersonHandsAndItemsMixin implements ILegacyHeldItems 
 
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void extractSpoofedItem(LocalPlayer player, float partialTicks, FirstPersonHandsAndItemsRenderState state, CallbackInfo ci) {
-        ItemStack spoofedStack = getFirstPersonSpoofStack(player);
+        ItemStack spoofedStack = PlayerUtil.INSTANCE.getSpoofStack(player);
         if (spoofedStack == null || spoofedStack.isEmpty()) {
             FirstPersonItemOverrides.clearSpoof();
             return;

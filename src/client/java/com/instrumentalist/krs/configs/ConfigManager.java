@@ -37,9 +37,11 @@ public class ConfigManager implements IMinecraft {
     private static final String KEY_FORMAT_SDL = "sdl";
     private static final float DEFAULT_MAIN_MENU_MUSIC_VOLUME = 0f;
     private static final long MAX_LOCAL_CONFIG_BYTES = 4L * 1024L * 1024L;
+    public static final String MODULE_CONFIG_DIR = "module_configs";
+    public static final String BIND_CONFIG_DIR = "bind_configs";
     public static final int MAX_CONFIG_NAME_LENGTH = 96;
-    public final File BASE_DIR = new File(mc.gameDirectory, Client.configLocation);
-    private final File CLIENT_FILE = new File(BASE_DIR, "client.json");
+    public final File baseDir = new File(mc.gameDirectory, Client.configLocation);
+    private final File clientFile = new File(baseDir, "client.json");
     public String configCurrent = "default", bindCurrent = "default";
     private float mainMenuMusicVolume = DEFAULT_MAIN_MENU_MUSIC_VOLUME;
     private int mainMenuMusicFrame;
@@ -68,7 +70,7 @@ public class ConfigManager implements IMinecraft {
                 configObject.add(m.moduleName, m.configObject.save().getFirst());
         });
 
-        File base = new File(BASE_DIR, "module_configs");
+        File base = moduleConfigDir();
         File dir = new File(base, this.configCurrent + ".json");
 
         writeJson(dir, withUpdatedTimestamp(configObject, dir, false, this.configCurrent, incomingUpdated), "module config");
@@ -89,7 +91,7 @@ public class ConfigManager implements IMinecraft {
                 bindObject.add(m.moduleName, m.configObject.save().getSecond());
         });
 
-        File base = new File(BASE_DIR, "bind_configs");
+        File base = bindConfigDir();
         File bindFile = new File(base, this.bindCurrent + ".json");
 
         writeJson(bindFile, withUpdatedTimestamp(bindObject, bindFile, true, this.bindCurrent, null), "bind config");
@@ -123,7 +125,7 @@ public class ConfigManager implements IMinecraft {
     }
 
     private void loadLocalConfig(String configName, boolean persistSelection) {
-        File base = new File(BASE_DIR, "module_configs");
+        File base = moduleConfigDir();
         configName = normalizeConfigName(configName);
         onlineConfigRequestGeneration.incrementAndGet();
         this.configCurrent = configName;
@@ -152,7 +154,7 @@ public class ConfigManager implements IMinecraft {
 
         this.bindCurrent = bindName;
 
-        File base = new File(BASE_DIR, "bind_configs");
+        File base = bindConfigDir();
         File bindFile = new File(base, this.bindCurrent + ".json");
 
         if (!bindFile.isFile()) return;
@@ -204,15 +206,15 @@ public class ConfigManager implements IMinecraft {
         client.addProperty("developer-features", developerFeatures);
         client.addProperty("toggle-sounds", toggleSounds);
 
-        writeJson(CLIENT_FILE, client, "client config");
+        writeJson(clientFile, client, "client config");
     }
 
     public void load() {
-        File configBase = new File(BASE_DIR, "module_configs");
+        File configBase = moduleConfigDir();
         File configDir = new File(configBase, "default.json");
-        File bindBase = new File(BASE_DIR, "bind_configs");
+        File bindBase = bindConfigDir();
         File bindDir = new File(bindBase, "default.json");
-        if (!CLIENT_FILE.exists())
+        if (!clientFile.exists())
             this.saveClientJS();
         if (!configBase.exists() || !configDir.exists())
             saveConfigFile(this.configCurrent, true);
@@ -225,13 +227,13 @@ public class ConfigManager implements IMinecraft {
 
     public void saveCurrentIfFilesExist() {
         boolean savedAnyConfig = false;
-        File configFile = new File(new File(BASE_DIR, "module_configs"), this.configCurrent + ".json");
+        File configFile = new File(moduleConfigDir(), this.configCurrent + ".json");
         if (configFile.isFile()) {
             saveConfigFile(this.configCurrent, false);
             savedAnyConfig = true;
         }
 
-        File bindFile = new File(new File(BASE_DIR, "bind_configs"), this.bindCurrent + ".json");
+        File bindFile = new File(bindConfigDir(), this.bindCurrent + ".json");
         if (bindFile.isFile()) {
             saveBindFile(this.bindCurrent, false);
             savedAnyConfig = true;
@@ -241,9 +243,35 @@ public class ConfigManager implements IMinecraft {
             saveClientJS();
     }
 
+    public void saveCurrentConfigIfExists() {
+        saveConfigIfExists(configCurrent, false);
+    }
+
+    public void saveConfigIfExists(String configName, boolean persistSelection) {
+        if (new File(moduleConfigDir(), configName + ".json").exists())
+            saveConfigFile(configName, persistSelection);
+    }
+
+    public void saveCurrentBindIfExists() {
+        saveBindIfExists(bindCurrent, false);
+    }
+
+    public void saveBindIfExists(String bindName, boolean persistSelection) {
+        if (new File(bindConfigDir(), bindName + ".json").exists())
+            saveBindFile(bindName, persistSelection);
+    }
+
+    private File moduleConfigDir() {
+        return new File(baseDir, MODULE_CONFIG_DIR);
+    }
+
+    private File bindConfigDir() {
+        return new File(baseDir, BIND_CONFIG_DIR);
+    }
+
     public void freshConfig() {
         try {
-            final JsonObject client = readJsonObject(CLIENT_FILE);
+            final JsonObject client = readJsonObject(clientFile);
             if (client == null) return;
             if (client.has("module-config")) {
                 this.configCurrent = normalizeConfigName(client.get("module-config").getAsString());
@@ -284,7 +312,7 @@ public class ConfigManager implements IMinecraft {
     public void setMainMenuMusicVolume(float volume, boolean save) {
         float clampedVolume = clampMainMenuMusicVolume(volume);
         if (Float.compare(this.mainMenuMusicVolume, clampedVolume) == 0) {
-            if (save && !CLIENT_FILE.isFile())
+            if (save && !clientFile.isFile())
                 saveClientJS();
             return;
         }
@@ -301,7 +329,7 @@ public class ConfigManager implements IMinecraft {
     public void setMainMenuMusicFrame(int frame, boolean save) {
         int clampedFrame = clampMainMenuMusicFrame(frame);
         if (this.mainMenuMusicFrame == clampedFrame) {
-            if (save && !CLIENT_FILE.isFile())
+            if (save && !clientFile.isFile())
                 saveClientJS();
             return;
         }
@@ -619,7 +647,7 @@ public class ConfigManager implements IMinecraft {
         if (normalized.isBlank())
             return null;
 
-        return new File(new File(BASE_DIR, bind ? "bind_configs" : "module_configs"), normalized + ".json");
+        return new File(bind ? bindConfigDir() : moduleConfigDir(), normalized + ".json");
     }
 
     private static String updatedCacheKey(String configName) {
@@ -672,8 +700,8 @@ public class ConfigManager implements IMinecraft {
             }
             tempFile = null;
             Path directoryName = parent.getFileName();
-            if (directoryName != null && (directoryName.toString().equals("module_configs")
-                    || directoryName.toString().equals("bind_configs")))
+            if (directoryName != null && (directoryName.toString().equals(MODULE_CONFIG_DIR)
+                    || directoryName.toString().equals(BIND_CONFIG_DIR)))
                 FileUtil.INSTANCE.invalidateLocalConfigCache();
         } catch (Exception e) {
             System.err.println("Failed to save " + label + ": " + e.getMessage());

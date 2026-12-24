@@ -36,7 +36,6 @@ public final class PacketBreaker {
     private Block block;
     private int ticks;
     private float progress;
-    private int ticksLeft;
     private boolean finished;
     private int confirmTicks;
 
@@ -64,10 +63,6 @@ public final class PacketBreaker {
         return Math.clamp(progress, 0f, 1f);
     }
 
-    public int ticksLeft() {
-        return ticksLeft;
-    }
-
     public void track(BlockPos pos, Direction face, Block trackedBlock) {
         target = pos.immutable();
         lastTarget = target;
@@ -75,7 +70,6 @@ public final class PacketBreaker {
         block = trackedBlock;
         ticks = 0;
         progress = 0f;
-        ticksLeft = 0;
         finished = false;
         confirmTicks = 0;
     }
@@ -99,7 +93,6 @@ public final class PacketBreaker {
         finished = true;
         confirmTicks = 0;
         progress = 1f;
-        ticksLeft = 0;
     }
 
     public State tick(boolean bestTool, double range) {
@@ -141,7 +134,6 @@ public final class PacketBreaker {
 
         ticks++;
         progress = rate * (ticks + 1);
-        ticksLeft = Math.max(0, (int) Math.ceil(1.0F / rate) - 1 - ticks);
         if (progress < 1.0F)
             return State.MINING;
 
@@ -161,7 +153,6 @@ public final class PacketBreaker {
         block = null;
         ticks = 0;
         progress = 0f;
-        ticksLeft = 0;
         finished = false;
         confirmTicks = 0;
     }

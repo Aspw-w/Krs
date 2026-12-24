@@ -62,48 +62,12 @@ public final class ConnectionDetailsPanel {
         snapshot = current.withConnection(connection, status, aborted);
     }
 
-    public static void captureConnected(Connection connection, ServerData serverData) {
-        ConnectionSnapshot current = snapshot;
-        if (current == null) {
-            long now = System.currentTimeMillis();
-            snapshot = new ConnectionSnapshot(
-                    serverAddressFromData(serverData),
-                    serverData,
-                    null,
-                    now,
-                    now,
-                    Component.literal("Connected"),
-                    connection == null ? null : connection.getRemoteAddress(),
-                    false,
-                    "Connected",
-                    connection == null ? "Unknown" : formatSocketAddress(connection.getRemoteAddress()),
-                    connection == null ? 0f : connection.getAverageReceivedPackets(),
-                    connection == null ? 0f : connection.getAverageSentPackets(),
-                    connection != null && ((IConnection) connection).krs$isEncrypted()
-            );
-            return;
-        }
-
-        if (serverData != null && current.serverData == null)
-            current = current.withServerData(serverData, serverAddressFromData(serverData));
-
-        snapshot = current.withConnection(connection, Component.literal("Connected"), false);
-    }
-
     public static void renderConnecting(NVGU vg, boolean hideAddress) {
         ConnectionSnapshot current = snapshot;
         if (current == null)
             return;
 
         render(vg, current, "Connecting to server", hideAddress, true);
-    }
-
-    public static void renderConnected(NVGU vg, boolean hideAddress) {
-        ConnectionSnapshot current = snapshot;
-        if (current == null)
-            return;
-
-        render(vg, current, "Connected to server", hideAddress, false);
     }
 
     public static void renderDisconnected(NVGU vg, boolean hideAddress, Component reason) {
@@ -379,13 +343,6 @@ public final class ConnectionDetailsPanel {
         return address.toString();
     }
 
-    private static ServerAddress serverAddressFromData(ServerData serverData) {
-        if (serverData == null || serverData.ip == null || serverData.ip.isBlank())
-            return null;
-
-        return ServerAddress.parseString(serverData.ip);
-    }
-
     private static String formatPing(long ping) {
         if (ping < 0L)
             return "Unknown";
@@ -509,24 +466,6 @@ public final class ConnectionDetailsPanel {
                     remoteSocketAddress,
                     aborted,
                     fallbackState,
-                    remoteAddress,
-                    averageReceivedPackets,
-                    averageSentPackets,
-                    encrypted
-            );
-        }
-
-        private ConnectionSnapshot withServerData(ServerData updatedServerData, ServerAddress updatedServerAddress) {
-            return new ConnectionSnapshot(
-                    updatedServerAddress == null ? serverAddress : updatedServerAddress,
-                    updatedServerData,
-                    transferState,
-                    startedAtMs,
-                    updatedAtMs,
-                    message,
-                    remoteSocketAddress,
-                    aborted,
-                    connectionState,
                     remoteAddress,
                     averageReceivedPackets,
                     averageSentPackets,

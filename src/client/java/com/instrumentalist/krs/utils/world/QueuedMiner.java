@@ -9,11 +9,9 @@ import com.instrumentalist.krs.hacks.Module;
 import com.instrumentalist.krs.hacks.ModuleCategory;
 import com.instrumentalist.krs.hacks.ModuleManager;
 import com.instrumentalist.krs.hacks.features.dev.AutoToolSaver;
-import com.instrumentalist.krs.hacks.features.player.AutoTool;
 import com.instrumentalist.krs.hacks.features.player.Scaffold;
 import com.instrumentalist.krs.utils.entity.PlayerUtil;
 import com.instrumentalist.krs.utils.input.Keys;
-import com.instrumentalist.krs.utils.math.ToolUtil;
 import com.instrumentalist.krs.utils.render.BlockHighlight;
 import com.instrumentalist.krs.utils.render.RenderColors;
 import com.instrumentalist.mixin.injector.MultiPlayerGameModeAccessor;
@@ -49,16 +47,14 @@ public abstract class QueuedMiner extends Module {
     private final ArrayList<BlockPos> highlightedQueue = new ArrayList<>(MAX_HIGHLIGHTED);
     private final BlockHighlight queueHighlight;
     private final BlockHighlight targetHighlight;
-    private final Color accent;
     private BlockPos current;
     private int currentTicks;
     private int currentTickLimit;
-    private int originalSlot = -1;
+    private final AutoToolSlot toolSlot = new AutoToolSlot();
     private boolean rotating;
 
     protected QueuedMiner(String name, Color accent) {
         super(name, ModuleCategory.Dev, Keys.KEY_UNKNOWN, false, true);
-        this.accent = accent;
         this.queueHighlight = new BlockHighlight(0.2f, RenderColors.withAlpha(accent, 95)).visibleWhen(this::blockHighlight);
         this.targetHighlight = new BlockHighlight(0.25f, accent).visibleWhen(this::blockHighlight);
         MINERS.removeIf(miner -> miner.getClass() == getClass());
@@ -232,7 +228,7 @@ public abstract class QueuedMiner extends Module {
                 if (next == null)
                     break;
 
-                selectTool(player, next);
+                toolSlot.select(player, next);
                 if (AutoToolSaver.isAboutToBreak(player.getMainHandItem())) {
                     queue.put(next, System.currentTimeMillis());
                     stopWork();
@@ -261,7 +257,7 @@ public abstract class QueuedMiner extends Module {
         }
 
         activeMiner = this;
-        selectTool(player, current);
+        toolSlot.select(player, current);
         if (AutoToolSaver.isAboutToBreak(player.getMainHandItem())) {
             BlockPos keep = current;
             abortCurrent();
@@ -419,33 +415,7 @@ public abstract class QueuedMiner extends Module {
             Client.rotationManager.stopRotation();
             rotating = false;
         }
-        restoreSlot();
-    }
-
-    private void selectTool(LocalPlayer player, BlockPos pos) {
-        if (!ModuleManager.getModuleState(AutoTool.class))
-            return;
-
-        int bestSlot = ToolUtil.INSTANCE.findBestTool(pos);
-        int selected = player.getInventory().getSelectedSlot();
-        if (bestSlot == -1 || bestSlot == selected)
-            return;
-
-        if (originalSlot == -1)
-            originalSlot = selected;
-        PlayerUtil.INSTANCE.doSpoof(originalSlot);
-        player.getInventory().setSelectedSlot(bestSlot);
-    }
-
-    private void restoreSlot() {
-        if (originalSlot == -1)
-            return;
-
-        LocalPlayer player = mc.player;
-        if (player != null && player.getInventory().getSelectedSlot() != originalSlot)
-            player.getInventory().setSelectedSlot(originalSlot);
-        originalSlot = -1;
-        PlayerUtil.INSTANCE.stopSpoof();
+        toolSlot.restore();
     }
 
     @Override

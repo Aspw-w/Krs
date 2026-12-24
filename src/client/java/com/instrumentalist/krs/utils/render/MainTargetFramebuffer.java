@@ -44,7 +44,7 @@ public final class MainTargetFramebuffer implements IMinecraft {
             return;
         }
         OpenGlCachedLayer cache = CACHED_LAYERS.computeIfAbsent(layer, ignored -> new OpenGlCachedLayer());
-        run(() -> cache.render(render, discard));
+        run(() -> cache.render(render, discard, true));
     }
 
     public static void destroyLayers() {

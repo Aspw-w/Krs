@@ -25,12 +25,6 @@ public class HypixelNCPHopSpeed implements SpeedEvent {
         return "Hypixel NCP Hop";
     }
 
-    private boolean lowStrafeCheck() {
-        LocalPlayer player = mc.player;
-        ClientLevel level = mc.level;
-        return player != null && level != null && lowStrafeCheck(player, level);
-    }
-
     private boolean lowStrafeCheck(LocalPlayer player, ClientLevel level) {
         BlockState state = level.getBlockState(player.blockPosition().below());
         return !state.isAir() && !(state.getBlock() instanceof SlabBlock) && !(state.getBlock() instanceof StairBlock);

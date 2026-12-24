@@ -12,7 +12,6 @@ import org.joml.Matrix4fc;
 import org.joml.Vector4f;
 
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 
 public final class RenderUtil {
     public static final RenderUtil INSTANCE = new RenderUtil();
@@ -42,36 +41,6 @@ public final class RenderUtil {
 
     public static boolean shouldRenderWorldHudOverlays() {
         return true;
-    }
-
-    public void reloadWorldWithoutFlickers() {
-        var player = mc.player;
-        if (player == null) return;
-
-        pending.clear();
-
-        int rd = Math.max(1, Math.min(32, mc.options.renderDistance().get()));
-        int pcx = Math.floorDiv(player.getBlockX(), 16);
-        int pcz = Math.floorDiv(player.getBlockZ(), 16);
-        int diameter = rd * 2 + 1;
-        ArrayList<Tuple<Integer, Integer>> temp = new ArrayList<>(diameter * diameter);
-
-        for (int dx = -rd; dx <= rd; dx++) {
-            for (int dz = -rd; dz <= rd; dz++) {
-                int cx = (pcx + dx) * 16;
-                int cz = (pcz + dz) * 16;
-                temp.add(Tuple.of(cx, cz));
-            }
-        }
-
-        temp.sort((a, b) -> {
-            double ax = player.getBlockX() - (a.getFirst() + 8);
-            double az = player.getBlockZ() - (a.getSecond() + 8);
-            double bx = player.getBlockX() - (b.getFirst() + 8);
-            double bz = player.getBlockZ() - (b.getSecond() + 8);
-            return Double.compare(ax * ax + az * az, bx * bx + bz * bz);
-        });
-        pending.addAll(temp);
     }
 
     public void beginWorldProjection() {

@@ -50,10 +50,6 @@ public final class CoordinateDisplay {
         return width;
     }
 
-    public static float width() {
-        return width;
-    }
-
     public static void render(float x, float y, float dividerTop, float dividerBottom) {
         float cursor = x;
         for (int i = 0; i < FIELDS.length; i++) {

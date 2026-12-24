@@ -2,8 +2,6 @@ package com.instrumentalist.krs.hacks.features.combat;
 
 import com.instrumentalist.krs.hacks.features.exploit.Teleportation;
 
-
-
 import java.util.ArrayDeque;
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
@@ -2879,10 +2877,6 @@ public class KillAura extends Module {
 
         static boolean usesMotion(String mode) {
             return LAG_2.equals(mode) || LAG_3.equals(mode);
-        }
-
-        boolean isAutoBlocking() {
-            return autoBlocking;
         }
 
         boolean shouldBlock(boolean hasTarget, double targetDistance, float blockRange) {

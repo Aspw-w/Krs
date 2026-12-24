@@ -11,6 +11,7 @@ import com.instrumentalist.krs.hacks.features.render.Interface;
 import com.instrumentalist.krs.utils.nanovg.MaterialIcon;
 import com.instrumentalist.krs.utils.nanovg.NVGFonts;
 import com.instrumentalist.krs.utils.nanovg.NanoVGManager;
+import com.instrumentalist.krs.utils.nanovg.TextWrap;
 import com.instrumentalist.krs.utils.network.FileUtil;
 import com.instrumentalist.krs.utils.render.NanoVGTheme;
 import com.instrumentalist.krs.utils.render.Shader2DRenderer;
@@ -39,8 +40,6 @@ import org.nvgu.util.NVGFont;
 
 import java.awt.Color;
 import java.io.File;
-import java.io.InputStream;
-import java.lang.reflect.Field;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -83,8 +82,6 @@ public class NanoVGClickGuiScreen extends Screen {
     private static final float SET_BAR_SPACE = u(15f);
     private static final float SET_SWITCH_WIDTH = u(24f);
     private static final float SET_SWITCH_HEIGHT = u(12f);
-    private static final int WRAP_CACHE_LIMIT = 4096;
-    private static final Map<WrapKey, List<String>> WRAP_CACHE = new HashMap<>();
     private static final DateTimeFormatter CONFIG_LIST_UPDATED_FORMAT = DateTimeFormatter
             .ofPattern("MM/dd HH:mm", Locale.ROOT)
             .withZone(ZoneId.systemDefault());
@@ -150,7 +147,6 @@ public class NanoVGClickGuiScreen extends Screen {
     private TextFocus textFocus = TextFocus.NONE;
     private boolean textInputActive;
     private TextValue focusedTextValue;
-    private Module focusedTextModule;
     private SettingValue<?> focusedNumberValue;
     private String numberInput = "";
     private int textCaret;
@@ -162,7 +158,6 @@ public class NanoVGClickGuiScreen extends Screen {
     private ListValue openedListValue;
     private SliderDrag activeSlider;
     private ControlBounds pressedControl;
-    private Module pressedModule;
     private ScrollbarDrag activeSettingsPanelScrollbar;
     private Module settingsPanelModule;
     private Module settingsPanelRenderModule;
@@ -196,10 +191,6 @@ public class NanoVGClickGuiScreen extends Screen {
     private float panelAnchorY = Float.NaN;
     private float panelAnchorLeft = Float.NaN;
     private float panelAnchorRight = Float.NaN;
-
-    public NanoVGClickGuiScreen() {
-        this(null);
-    }
 
     public NanoVGClickGuiScreen(Screen returnScreen) {
         super(Component.literal("NanoVG Click GUI"));
@@ -354,7 +345,6 @@ public class NanoVGClickGuiScreen extends Screen {
             if (button == Keys.MOUSE_BUTTON_LEFT) {
                 closeListDropdown();
                 clearTextFocus();
-                pressedModule = row.module;
                 row.module.toggleByUser();
                 return true;
             }
@@ -411,7 +401,6 @@ public class NanoVGClickGuiScreen extends Screen {
     public boolean mouseReleased(MouseButtonEvent event) {
         activeSlider = null;
         pressedControl = null;
-        pressedModule = null;
         activeSettingsPanelScrollbar = null;
         activeConfigScrollbar = null;
         draggingTextSelection = false;
@@ -620,7 +609,6 @@ public class NanoVGClickGuiScreen extends Screen {
         rememberUiState();
         activeSlider = null;
         pressedControl = null;
-        pressedModule = null;
         activeSettingsPanelScrollbar = null;
         bindingModule = null;
         bindingValue = null;
@@ -653,7 +641,6 @@ public class NanoVGClickGuiScreen extends Screen {
         rememberUiState();
         activeSlider = null;
         pressedControl = null;
-        pressedModule = null;
         activeSettingsPanelScrollbar = null;
         bindingModule = null;
         bindingValue = null;
@@ -901,7 +888,7 @@ public class NanoVGClickGuiScreen extends Screen {
     }
 
     private void renderTitleBackdrop(NVGU vg, float width, float height) {
-        if (ensureTexture(vg, "title_screen", "assets/krs/title.png")) {
+        if (NanoVGManager.ensureTexture(vg, "title_screen", "assets/krs/title.png")) {
             CustomTitleScreen.stepBackgroundParallax(screenMouseX, screenMouseY, Math.clamp(0.03f * frameDelta, 0f, 1f));
 
             vg.texturedRectangle(0f, 0f, width * 2f, height * 2f, "title_screen");
@@ -917,21 +904,6 @@ public class NanoVGClickGuiScreen extends Screen {
 
     private boolean isInGame() {
         return minecraft != null && minecraft.level != null && minecraft.player != null;
-    }
-
-    private static boolean ensureTexture(NVGU vg, String identifier, String path) {
-        if (vg.hasTexture(identifier))
-            return true;
-
-        try (InputStream texture = NanoVGClickGuiScreen.class.getClassLoader().getResourceAsStream(path)) {
-            if (texture == null)
-                return false;
-
-            vg.createTexture(identifier, texture);
-            return vg.hasTexture(identifier);
-        } catch (Exception ignored) {
-            return false;
-        }
     }
 
     private void renderColumnView(NVGU vg, float screenWidth, float screenHeight) {
@@ -1562,7 +1534,6 @@ public class NanoVGClickGuiScreen extends Screen {
         return rowY + SET_ROW + settingRowGap();
     }
 
-
     private float renderModuleNote(NVGU vg, Module module, float x, float y, float width) {
         String note = moduleNote(module);
         if (note.isEmpty())
@@ -1574,7 +1545,6 @@ public class NanoVGClickGuiScreen extends Screen {
             NVGFonts.INTER.drawText(lines.get(i), x + SET_PAD, textY + i * SET_LINE, SET_FONT, NanoVGTheme.muted(240), Alignment.LEFT_TOP, true);
         return y + noteBlockHeight(lines) + SET_GAP;
     }
-
 
     private float renderSetting(NVGU vg, Module module, SettingValue<?> setting, float x, float y, float width) {
         Rect row = new Rect(x, y, width, settingRowHeight(setting, width));
@@ -1609,7 +1579,6 @@ public class NanoVGClickGuiScreen extends Screen {
         return NanoVGTheme.text(215);
     }
 
-
     private void renderBooleanRow(NVGU vg, Rect row, String label, String washScope, Object washKey, boolean washActive, float enabled, String grabId, boolean grabbed) {
         drawWrappedSettingLabel(label, row.x + SET_PAD, row.y + settingTextOffset(), booleanLabelMaxWidth(row.width));
         Rect switchRect = settingSwitchRect(row);
@@ -1620,7 +1589,6 @@ public class NanoVGClickGuiScreen extends Screen {
         return new Rect(row.x + row.width - SET_PAD - SET_SWITCH_WIDTH, row.y + (SET_ROW - SET_SWITCH_HEIGHT) / 2f, SET_SWITCH_WIDTH, SET_SWITCH_HEIGHT);
     }
 
-
     private void renderSettingRow(NVGU vg, Rect row, SettingValue<?> setting, String value, float enabled) {
         if (enabled > 0.01f)
             renderSettingWash(vg, row, enabled);
@@ -1629,13 +1597,11 @@ public class NanoVGClickGuiScreen extends Screen {
             NVGFonts.INTER_MEDIUM.drawText(value, row.x + row.width - SET_PAD, row.y + settingTextOffset(), SET_FONT, settingValueColor(), Alignment.RIGHT_TOP, true);
     }
 
-
     private void renderKeybindRow(NVGU vg, Rect row, String label, String value) {
         drawWrappedSettingLabel(label, row.x + SET_PAD, row.y + settingTextOffset(), keybindLabelMaxWidth(row.width));
         if (value != null)
             NVGFonts.INTER_MEDIUM.drawText(value, row.x + row.width - SET_PAD, row.y + settingTextOffset(), SET_FONT, settingValueColor(), Alignment.RIGHT_TOP, true);
     }
-
 
     private void renderListSetting(NVGU vg, Rect row, Module module, ListValue value) {
         boolean open = openedListModule == module && openedListValue == value;
@@ -1703,7 +1669,6 @@ public class NanoVGClickGuiScreen extends Screen {
         return Math.min(0.035f, 0.22f / Math.max(1, value.values.length));
     }
 
-
     private void renderFloatSetting(NVGU vg, Rect row, FloatValue value) {
         boolean active = textFocus == TextFocus.NUMBER && focusedNumberValue == value;
         addControl(ControlType.FLOAT_INPUT, row, value, null, 0);
@@ -1715,7 +1680,6 @@ public class NanoVGClickGuiScreen extends Screen {
         addControl(ControlType.FLOAT_SLIDER, track.expand(u(6f), u(5f)), value, null, 0);
         drawSlider(vg, track, normalize(value.get(), value.minimum, value.maximum), value, 0);
     }
-
 
     private void renderIntSetting(NVGU vg, Rect row, IntValue value) {
         boolean active = textFocus == TextFocus.NUMBER && focusedNumberValue == value;
@@ -1732,7 +1696,6 @@ public class NanoVGClickGuiScreen extends Screen {
     private static Rect settingBarTrack(Rect row) {
         return new Rect(row.x + SET_PAD + u(4f), row.y + row.height - u(11f), row.width - SET_PAD * 2f - u(8f), u(6f));
     }
-
 
     private void renderNumberInput(NVGU vg, Rect row, SettingValue<?> value, String suffix) {
         float inputWidth = Math.clamp(row.width * 0.36f, u(56f), u(90f));
@@ -1768,7 +1731,6 @@ public class NanoVGClickGuiScreen extends Screen {
         numberCancelRect = clippedCancel != null ? clippedCancel : EMPTY_RECT;
     }
 
-
     private void renderColorSetting(NVGU vg, Rect row, ColorValue value) {
         renderSettingRow(vg, row, value, null, 0f);
         Color color = value.get();
@@ -1788,7 +1750,6 @@ public class NanoVGClickGuiScreen extends Screen {
         drawColorTrack(vg, value, bars.x + (trackWidth + gapWidth) * 2f, bars.y, trackWidth, color.getBlue(), 2, alpha(80, 175, 255, 230));
     }
 
-
     private void drawColorTrack(NVGU vg, ColorValue value, float x, float y, float width, int component, int index, Color accent) {
         Rect track = new Rect(x, y, width, u(6f));
         addControl(ControlType.COLOR_SLIDER, track.expand(u(3f), u(5f)), value, null, index);
@@ -1806,7 +1767,6 @@ public class NanoVGClickGuiScreen extends Screen {
             drawKnobFill(vg, knob);
         });
     }
-
 
     private void renderTextSetting(NVGU vg, Rect row, Module module, TextValue value) {
         boolean active = textFocus == TextFocus.SETTING && focusedTextValue == value;
@@ -1999,7 +1959,6 @@ public class NanoVGClickGuiScreen extends Screen {
             case TEXT_VALUE -> {
                 textFocus = TextFocus.SETTING;
                 focusedTextValue = (TextValue) control.target;
-                focusedTextModule = (Module) control.owner;
                 beginTextSelectionOrSelectAll(mouseX, doubleClick);
             }
             case KEY_VALUE -> bindingValue = (KeyBindValue) control.target;
@@ -2034,17 +1993,6 @@ public class NanoVGClickGuiScreen extends Screen {
                 value.set(new Color(red, green, blue, color.getAlpha()));
             }
         }
-    }
-
-    private static void renderListRowMark(NVGU vg, Rect row) {
-        renderListRowMark(vg, row, 1f);
-    }
-
-    private static void renderListRowMark(NVGU vg, Rect row, float alphaScale) {
-        int markAlpha = Math.clamp(Math.round(220f * Math.clamp(alphaScale, 0f, 1f)), 0, 255);
-        if (markAlpha <= 0)
-            return;
-        vg.roundedRectangle(row.x + u(6f), row.y + u(7f), u(2f), Math.max(u(8f), row.height - u(14f)), u(1f), alpha(255, 255, 255, markAlpha));
     }
 
     private void flushPendingControlGlass(NVGU vg) {
@@ -2372,17 +2320,17 @@ public class NanoVGClickGuiScreen extends Screen {
 
         switch (entry.type) {
             case MODULE -> {
-                saveCurrentModuleConfig();
+                Client.configManager.saveCurrentConfigIfExists();
                 Client.configManager.loadConfig(entry.name, false);
                 saveLoadedModuleConfig(entry.name);
             }
             case BIND -> {
-                saveCurrentBindConfig();
+                Client.configManager.saveCurrentBindIfExists();
                 Client.configManager.loadBind(entry.name);
-                saveLoadedBindConfig(entry.name);
+                Client.configManager.saveBindIfExists(entry.name, true);
             }
             case ONLINE -> {
-                saveCurrentModuleConfig();
+                Client.configManager.saveCurrentConfigIfExists();
                 Client.configManager.loadConfig(entry.name, true);
             }
         }
@@ -2409,7 +2357,7 @@ public class NanoVGClickGuiScreen extends Screen {
         if (entry.type == ConfigTab.BIND && configName.equalsIgnoreCase(Client.configManager.bindCurrent))
             return;
 
-        File base = new File(Client.configManager.BASE_DIR, entry.type == ConfigTab.MODULE ? "module_configs" : "bind_configs");
+        File base = new File(Client.configManager.baseDir, entry.type == ConfigTab.MODULE ? ConfigManager.MODULE_CONFIG_DIR : ConfigManager.BIND_CONFIG_DIR);
         File configFile = new File(base, configName + ".json");
         if (!base.exists() || !configFile.isFile() || !configFile.delete())
             return;
@@ -2473,32 +2421,11 @@ public class NanoVGClickGuiScreen extends Screen {
         return builder.toString().trim();
     }
 
-    private static void saveCurrentModuleConfig() {
-        File base = new File(Client.configManager.BASE_DIR, "module_configs");
-        File configFile = new File(base, Client.configManager.configCurrent + ".json");
-        if (base.exists() && configFile.exists())
-            Client.configManager.saveConfigFile(Client.configManager.configCurrent, false);
-    }
-
     private static void saveLoadedModuleConfig(String configName) {
-        File base = new File(Client.configManager.BASE_DIR, "module_configs");
+        File base = new File(Client.configManager.baseDir, ConfigManager.MODULE_CONFIG_DIR);
         File configFile = new File(base, configName + ".json");
         if (base.exists() && configFile.exists())
             Client.configManager.saveConfigFile(configName, true, Client.configManager.configUpdatedAt(false, configName));
-    }
-
-    private static void saveCurrentBindConfig() {
-        File base = new File(Client.configManager.BASE_DIR, "bind_configs");
-        File bindFile = new File(base, Client.configManager.bindCurrent + ".json");
-        if (base.exists() && bindFile.exists())
-            Client.configManager.saveBindFile(Client.configManager.bindCurrent, false);
-    }
-
-    private static void saveLoadedBindConfig(String configName) {
-        File base = new File(Client.configManager.BASE_DIR, "bind_configs");
-        File bindFile = new File(base, configName + ".json");
-        if (base.exists() && bindFile.exists())
-            Client.configManager.saveBindFile(configName, true);
     }
 
     private float expandedSettingsHeight(Module module) {
@@ -2538,7 +2465,6 @@ public class NanoVGClickGuiScreen extends Screen {
                 : 0f;
     }
 
-
     private float listDropdownBaseHeight(ListValue value) {
         if (value == null || value.values.length <= 1)
             return 0f;
@@ -2555,21 +2481,7 @@ public class NanoVGClickGuiScreen extends Screen {
         if (module == null)
             return Collections.emptyList();
 
-        return moduleSettingsCache.computeIfAbsent(module, this::readSettings);
-    }
-
-    private List<SettingValue<?>> readSettings(Module module) {
-        List<SettingValue<?>> values = new ArrayList<>();
-        for (Field field : ModuleManager.getSettings(module)) {
-            try {
-                Object setting = field.get(module);
-                if (setting instanceof SettingValue<?> value)
-                    values.add(value);
-            } catch (IllegalAccessException e) {
-                throw new RuntimeException(e);
-            }
-        }
-        return values.isEmpty() ? Collections.emptyList() : List.copyOf(values);
+        return moduleSettingsCache.computeIfAbsent(module, ModuleManager::readSettingValues);
     }
 
     private boolean hasRenderableSettings(Module module) {
@@ -2602,14 +2514,12 @@ public class NanoVGClickGuiScreen extends Screen {
         return noteBlockHeight(wrapNoteLines(note, Math.max(u(40f), settingsPanelViewport.width - u(4f)))) + SET_GAP;
     }
 
-
     private static float noteBlockHeight(List<String> lines) {
         return u(5f) + Math.max(1, lines.size()) * SET_LINE;
     }
 
-
     private static List<String> wrapNoteLines(String note, float rowWidth) {
-        return wrapTextToWidth(note, NVGFonts.INTER, SET_FONT, Math.max(u(20f), rowWidth - SET_PAD * 2f));
+        return TextWrap.wrap(note, NVGFonts.INTER, SET_FONT, Math.max(u(20f), rowWidth - SET_PAD * 2f));
     }
 
     private String moduleNote(Module module) {
@@ -2684,7 +2594,6 @@ public class NanoVGClickGuiScreen extends Screen {
         bindingValue = null;
         activeSlider = null;
         pressedControl = null;
-        pressedModule = null;
         closeListDropdown();
 
         focusedNumberValue = value;
@@ -2709,7 +2618,6 @@ public class NanoVGClickGuiScreen extends Screen {
         bindingValue = null;
         activeSlider = null;
         pressedControl = null;
-        pressedModule = null;
         closeListDropdown();
 
         renamingConfig = entry;
@@ -2749,7 +2657,6 @@ public class NanoVGClickGuiScreen extends Screen {
         bindingValue = null;
         activeSlider = null;
         pressedControl = null;
-        pressedModule = null;
         activeSettingsPanelScrollbar = null;
         closeListDropdown();
     }
@@ -2797,7 +2704,7 @@ public class NanoVGClickGuiScreen extends Screen {
         float maxWidth = u(280f);
         float tooltipFont = font(12f);
         float lineHeight = u(15f);
-        List<String> lines = wrapTextToWidth(tooltipText, NVGFonts.INTER, tooltipFont, maxWidth);
+        List<String> lines = TextWrap.wrap(tooltipText, NVGFonts.INTER, tooltipFont, maxWidth);
         float textWidth = 0f;
         for (String line : lines)
             textWidth = Math.max(textWidth, NVGFonts.INTER.getWidth(line, tooltipFont));
@@ -2897,7 +2804,6 @@ public class NanoVGClickGuiScreen extends Screen {
     private void resetTextFocus() {
         textFocus = TextFocus.NONE;
         focusedTextValue = null;
-        focusedTextModule = null;
         focusedNumberValue = null;
         renamingConfig = null;
         renameConfigName = "";
@@ -3391,11 +3297,9 @@ public class NanoVGClickGuiScreen extends Screen {
         );
     }
 
-
     private float settingRowGap() {
         return SET_GAP;
     }
-
 
     private float settingRowHeight(SettingValue<?> setting, float rowWidth) {
         if (setting instanceof BooleanValue value)
@@ -3419,7 +3323,6 @@ public class NanoVGClickGuiScreen extends Screen {
         };
     }
 
-
     private float settingLabelMaxWidth(SettingValue<?> setting, float rowWidth) {
         float reserve = switch (setting) {
             case FloatValue ignored -> u(56f);
@@ -3431,27 +3334,22 @@ public class NanoVGClickGuiScreen extends Screen {
         return Math.max(u(36f), rowWidth - reserve - SET_PAD * 2f);
     }
 
-
     private float keybindLabelMaxWidth(float rowWidth) {
         float valueWidth = NVGFonts.INTER_MEDIUM.getWidth("Press key...", SET_FONT);
         return Math.max(u(36f), rowWidth - valueWidth - SET_PAD * 2f - u(6f));
     }
 
-
     private float listCurrentValueWidth(float rowWidth) {
         return Math.max(u(20f), rowWidth * 0.5f - SET_PAD);
     }
-
 
     private float booleanLabelMaxWidth(float rowWidth) {
         return Math.max(u(36f), rowWidth - SET_SWITCH_WIDTH - SET_PAD * 2f - u(6f));
     }
 
-
     private float listOptionWidth(float rowWidth) {
         return Math.max(u(40f), rowWidth);
     }
-
 
     private float listLabelMaxWidth(ListValue value, float rowWidth) {
         float valueWidth = value.get() == null ? 0f
@@ -3473,12 +3371,10 @@ public class NanoVGClickGuiScreen extends Screen {
         return total;
     }
 
-
     private float listOptionRowHeight(String option, float optionWidth) {
         int lines = wrapListOption(option, optionWidth - SET_PAD * 2f).size();
         return Math.max(u(17f), u(4f) + lines * SET_LINE);
     }
-
 
     private void drawWrappedListOption(String option, float x, float y, float maxWidth, boolean selected) {
         NVGFont optionFont = selected ? NVGFonts.INTER_MEDIUM : NVGFonts.INTER;
@@ -3488,17 +3384,14 @@ public class NanoVGClickGuiScreen extends Screen {
             optionFont.drawText(lines.get(i), x, y + i * SET_LINE, SET_FONT, color, Alignment.RIGHT_TOP, true);
     }
 
-
     private static List<String> wrapListOption(String option, float maxWidth) {
-        return wrapTextToWidth(option == null ? "" : option, NVGFonts.INTER_MEDIUM, SET_FONT, Math.max(u(20f), maxWidth));
+        return TextWrap.wrap(option == null ? "" : option, NVGFonts.INTER_MEDIUM, SET_FONT, Math.max(u(20f), maxWidth));
     }
-
 
     private float wrappedSettingRowHeight(String label, float maxWidth) {
         int lines = wrapSettingLabel(label, maxWidth).size();
         return SET_ROW + (lines - 1) * SET_LINE;
     }
-
 
     private void drawWrappedSettingLabel(String label, float x, float y, float maxWidth) {
         List<String> lines = wrapSettingLabel(label, maxWidth);
@@ -3506,95 +3399,19 @@ public class NanoVGClickGuiScreen extends Screen {
             NVGFonts.INTER.drawText(lines.get(i), x, y + i * SET_LINE, SET_FONT, NanoVGTheme.TEXT, Alignment.LEFT_TOP, true);
     }
 
-
     private static List<String> wrapSettingLabel(String label, float maxWidth) {
-        return wrapTextToWidth(label == null ? "" : label, NVGFonts.INTER, SET_FONT, Math.max(u(20f), maxWidth));
-    }
-
-    private static List<String> wrapTextToWidth(String text, NVGFont font, float size, float maxWidth) {
-        WrapKey key = new WrapKey(text, font, size, maxWidth);
-        List<String> cached = WRAP_CACHE.get(key);
-        if (cached != null)
-            return cached;
-
-        List<String> lines = Collections.unmodifiableList(computeWrappedLines(text, font, size, maxWidth));
-        if (WRAP_CACHE.size() >= WRAP_CACHE_LIMIT)
-            WRAP_CACHE.clear();
-        WRAP_CACHE.put(key, lines);
-        return lines;
-    }
-
-    private static List<String> computeWrappedLines(String text, NVGFont font, float size, float maxWidth) {
-        List<String> lines = new ArrayList<>();
-        if (text == null || text.isEmpty()) {
-            lines.add("");
-            return lines;
-        }
-
-        String normalized = text.replace("\r\n", "\n").replace('\r', '\n');
-        int index = 0;
-        while (index <= normalized.length()) {
-            int lineBreak = normalized.indexOf('\n', index);
-            if (lineBreak < 0)
-                lineBreak = normalized.length();
-            wrapParagraph(normalized.substring(index, lineBreak), font, size, maxWidth, lines);
-            if (lineBreak >= normalized.length())
-                break;
-            index = lineBreak + 1;
-        }
-
-        return lines.isEmpty() ? Collections.singletonList("") : lines;
-    }
-
-    private static void wrapParagraph(String paragraph, NVGFont font, float size, float maxWidth, List<String> lines) {
-        if (paragraph.isEmpty()) {
-            lines.add("");
-            return;
-        }
-        if (font.getWidth(paragraph, size) <= maxWidth) {
-            lines.add(paragraph);
-            return;
-        }
-
-        int start = 0;
-        while (start < paragraph.length()) {
-            int end = findWrapEnd(paragraph, start, font, size, maxWidth);
-            lines.add(paragraph.substring(start, end).strip());
-            start = end;
-            while (start < paragraph.length() && Character.isWhitespace(paragraph.charAt(start)))
-                start++;
-        }
-    }
-
-    private static int findWrapEnd(String text, int start, NVGFont font, float size, float maxWidth) {
-        int bestFit = start + 1;
-        int lastWhitespace = -1;
-
-        for (int end = start + 1; end <= text.length(); end++) {
-            if (font.getWidth(text.substring(start, end), size) > maxWidth)
-                break;
-
-            bestFit = end;
-            if (Character.isWhitespace(text.charAt(end - 1)))
-                lastWhitespace = end;
-        }
-
-        if (bestFit >= text.length())
-            return text.length();
-        if (lastWhitespace > start)
-            return lastWhitespace;
-        return bestFit;
+        return TextWrap.wrap(label == null ? "" : label, NVGFonts.INTER, SET_FONT, Math.max(u(20f), maxWidth));
     }
 
     private static float drawWrappedText(NVGFont font, String text, float x, float y, float size, float maxWidth, float lineHeight, Color color, Alignment alignment) {
-        List<String> lines = wrapTextToWidth(text == null ? "" : text, font, size, Math.max(u(20f), maxWidth));
+        List<String> lines = TextWrap.wrap(text == null ? "" : text, font, size, Math.max(u(20f), maxWidth));
         for (int i = 0; i < lines.size(); i++)
             font.drawText(lines.get(i), x, y + i * lineHeight, size, color, alignment, true);
         return lines.size() * lineHeight;
     }
 
     private static int wrappedLineCount(String text, NVGFont font, float size, float maxWidth) {
-        return wrapTextToWidth(text == null ? "" : text, font, size, Math.max(u(20f), maxWidth)).size();
+        return TextWrap.wrap(text == null ? "" : text, font, size, Math.max(u(20f), maxWidth)).size();
     }
 
     private void renderInputText(NVGU vg, TextFocus focus, Object target, boolean active, String text, float fontSize, float textX, float textY, float selectionY, float maxWidth, Rect box, Color color) {
@@ -3742,9 +3559,6 @@ public class NanoVGClickGuiScreen extends Screen {
     }
 
     private record PendingControlGlass(float x, float y, float width, float height, float radius, float alphaAtQueue, boolean dark, float brightness) {
-    }
-
-    private record WrapKey(String text, NVGFont font, float size, float maxWidth) {
     }
 
     private record TextFieldLayout(TextFocus focus, Object target, float textX, float fontSize, float maxWidth) {

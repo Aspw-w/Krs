@@ -10,7 +10,6 @@ import com.instrumentalist.krs.utils.input.Keys;
 import com.instrumentalist.krs.utils.value.BooleanValue;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityEvent;
 import net.minecraft.world.entity.player.Player;
 
@@ -47,10 +46,6 @@ public class PopCounter extends Module {
     @Override
     public void onWorld(WorldEvent event) {
         POPS.clear();
-    }
-
-    public static int getPops(Entity entity) {
-        return entity == null ? 0 : POPS.getOrDefault(entity.getUUID(), 0);
     }
 
     @Override

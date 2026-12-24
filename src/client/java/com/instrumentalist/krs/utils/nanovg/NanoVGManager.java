@@ -1,10 +1,10 @@
 package com.instrumentalist.krs.utils.nanovg;
 
 import com.instrumentalist.krs.utils.IMinecraft;
+import com.instrumentalist.krs.utils.render.GlStateSnapshot;
 import com.instrumentalist.krs.utils.render.GraphicsApiCompatibility;
 import com.instrumentalist.krs.utils.render.vulkan.VulkanNanoVG;
 import com.instrumentalist.krs.utils.render.vulkan.VulkanUiPasses;
-import com.instrumentalist.krs.utils.render.Shader2DRenderer;
 import com.mojang.logging.LogUtils;
 import org.lwjgl.BufferUtils;
 import org.lwjgl.opengl.GL13;
@@ -16,6 +16,7 @@ import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL33;
 import org.nvgu.NVGU;
 
+import java.io.InputStream;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
@@ -430,24 +431,6 @@ public class NanoVGManager implements IMinecraft {
         LOGGER.error("Failed to render queued NanoVG component {}", rendererClass.getName(), exception);
     }
 
-    public void renderImmediate(Consumer<NVGU> vg) {
-        if (vg == null)
-            return;
-
-        NVGU instance = NVGU.INSTANCE;
-        if (instance == null || !instance.isCreated())
-            return;
-
-        if (GraphicsApiCompatibility.usesCompatibilityRenderer()
-                && !GraphicsApiCompatibility.isLayerActive()
-                && !VulkanNanoVG.isActive()) {
-            GraphicsApiCompatibility.renderOffscreenLayer(() -> renderNow(vg));
-            return;
-        }
-
-        renderNow(vg);
-    }
-
     public boolean hasQueuedRenderers() {
         synchronized (renderQueueLock) {
             return !renderQueue.isEmpty() || !frameRenderQueue.isEmpty();
@@ -559,7 +542,7 @@ public class NanoVGManager implements IMinecraft {
 
         boolean frameStarted = false;
         boolean frameStateEntered = false;
-        Shader2DRenderer.NanoVgFrameState previousFrameState = null;
+        GlStateSnapshot.NanoVgFrameState previousFrameState = null;
         try {
             GL11.glEnable(GL11.GL_BLEND);
             GL13.glActiveTexture(GL13.GL_TEXTURE0);
@@ -570,7 +553,7 @@ public class NanoVGManager implements IMinecraft {
             GL11.glDepthMask(false);
             GL11.glDisable(GL11.GL_CULL_FACE);
             GL11.glDisable(GL11.GL_SCISSOR_TEST);
-            previousFrameState = Shader2DRenderer.enterNanoVgFrameState();
+            previousFrameState = GlStateSnapshot.enterNanoVgFrameState();
             frameStateEntered = true;
 
             int width = mc.getWindow().getScreenWidth();
@@ -605,7 +588,7 @@ public class NanoVGManager implements IMinecraft {
                     }
                 } finally {
                     if (frameStateEntered)
-                        Shader2DRenderer.exitNanoVgFrameState(previousFrameState);
+                        GlStateSnapshot.exitNanoVgFrameState(previousFrameState);
                 }
             } finally {
                 // NanoVG flushing may fail. Never leave Minecraft's GL state partially replaced.
@@ -638,7 +621,7 @@ public class NanoVGManager implements IMinecraft {
     private void renderVulkan(NVGU instance, Consumer<NVGU> vg) {
         boolean frameStarted = false;
         VulkanUiPasses.enterScope();
-        Shader2DRenderer.NanoVgFrameState previousFrameState = Shader2DRenderer.enterNanoVgFrameState();
+        GlStateSnapshot.NanoVgFrameState previousFrameState = GlStateSnapshot.enterNanoVgFrameState();
         try {
             int width = mc.getWindow().getScreenWidth();
             int height = mc.getWindow().getScreenHeight();
@@ -665,7 +648,7 @@ public class NanoVGManager implements IMinecraft {
                     instance.endFrame();
             } finally {
                 try {
-                    Shader2DRenderer.exitNanoVgFrameState(previousFrameState);
+                    GlStateSnapshot.exitNanoVgFrameState(previousFrameState);
                 } finally {
                     VulkanUiPasses.exitScope();
                 }
@@ -678,6 +661,22 @@ public class NanoVGManager implements IMinecraft {
             GL11.glEnable(capability);
         } else {
             GL11.glDisable(capability);
+        }
+    }
+
+    /** Loads a bundled texture on first use; returns false while it is unavailable. */
+    public static boolean ensureTexture(NVGU vg, String identifier, String path) {
+        if (vg.hasTexture(identifier))
+            return true;
+
+        try (InputStream texture = NanoVGManager.class.getClassLoader().getResourceAsStream(path)) {
+            if (texture == null)
+                return false;
+
+            vg.createTexture(identifier, texture);
+            return vg.hasTexture(identifier);
+        } catch (Exception ignored) {
+            return false;
         }
     }
 }

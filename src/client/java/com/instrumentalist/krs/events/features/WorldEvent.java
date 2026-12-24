@@ -12,10 +12,6 @@ public class WorldEvent extends EventArgument {
     public final @Nullable ClientLevel previousWorld;
     public final @Nullable ClientLevel world;
 
-    public WorldEvent() {
-        this(null, null);
-    }
-
     public WorldEvent(@Nullable ClientLevel previousWorld, @Nullable ClientLevel world) {
         this.previousWorld = previousWorld;
         this.world = world;

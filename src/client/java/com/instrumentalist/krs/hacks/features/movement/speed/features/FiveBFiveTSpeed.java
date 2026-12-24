@@ -2,7 +2,6 @@ package com.instrumentalist.krs.hacks.features.movement.speed.features;
 
 import com.instrumentalist.krs.events.features.*;
 import com.instrumentalist.krs.hacks.features.movement.speed.SpeedEvent;
-import com.instrumentalist.krs.utils.math.TimerUtil;
 import com.instrumentalist.krs.utils.move.MovementUtil;
 
 public class FiveBFiveTSpeed implements SpeedEvent {
@@ -12,7 +11,6 @@ public class FiveBFiveTSpeed implements SpeedEvent {
         return "5b5t";
     }
 
-    public static float boostSpeed = 0f;
 
     @Override
     public void onUpdate(UpdateEvent event) {

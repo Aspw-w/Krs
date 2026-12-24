@@ -16,7 +16,6 @@ import com.instrumentalist.krs.utils.value.KeyBindValue;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.util.Mth;
 
 public class Camera extends Module {
     @Setting

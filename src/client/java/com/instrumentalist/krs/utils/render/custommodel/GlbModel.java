@@ -76,13 +76,6 @@ public final class GlbModel {
         return new GlbModel();
     }
 
-    public static GlbModel load(Path path) throws IOException {
-        GlbModel model = new GlbModel();
-        model.baseDir = path.getParent();
-        model.parse(Files.readAllBytes(path));
-        return model;
-    }
-
     public static GlbModel load(byte[] data) throws IOException {
         GlbModel model = new GlbModel();
         model.parse(data);

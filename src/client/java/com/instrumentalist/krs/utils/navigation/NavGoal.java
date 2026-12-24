@@ -23,6 +23,13 @@ public interface NavGoal {
         return dy > 0 ? dy * UP : -dy * DOWN;
     }
 
+    static double distanceToFeet(int x, int y, int z, double px, double py, double pz) {
+        double dx = x + 0.5D - px;
+        double dy = y - py;
+        double dz = z + 0.5D - pz;
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
     record Block(int x, int y, int z) implements NavGoal {
         @Override
         public boolean reached(int px, int py, int pz) {
@@ -36,10 +43,7 @@ public interface NavGoal {
 
         @Override
         public double distance(double px, double py, double pz) {
-            double dx = x + 0.5D - px;
-            double dy = y - py;
-            double dz = z + 0.5D - pz;
-            return Math.sqrt(dx * dx + dy * dy + dz * dz);
+            return distanceToFeet(x, y, z, px, py, pz);
         }
     }
 
@@ -101,10 +105,7 @@ public interface NavGoal {
 
         @Override
         public double distance(double px, double py, double pz) {
-            double dx = x + 0.5D - px;
-            double dy = y - py;
-            double dz = z + 0.5D - pz;
-            return Math.sqrt(dx * dx + dy * dy + dz * dz);
+            return distanceToFeet(x, y, z, px, py, pz);
         }
     }
 }

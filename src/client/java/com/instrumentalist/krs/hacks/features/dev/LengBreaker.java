@@ -5,6 +5,7 @@ import com.instrumentalist.krs.utils.value.BooleanValue;
 import com.instrumentalist.krs.utils.value.FloatValue;
 import com.instrumentalist.krs.utils.value.IntValue;
 import com.instrumentalist.krs.utils.value.ListValue;
+import com.instrumentalist.krs.utils.world.BlockUtil;
 import com.instrumentalist.krs.utils.world.QueuedMiner;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -102,20 +103,12 @@ public class LengBreaker extends QueuedMiner {
                         continue;
                     if (similarHardness.get() && level.getBlockState(pos).getDestroySpeed(level, pos) > originHardness * HARDNESS_TOLERANCE + 0.5F)
                         continue;
-                    if (liquidSafety.get() && touchesLiquid(level, pos))
+                    if (liquidSafety.get() && BlockUtil.touchesLiquid(level, pos))
                         continue;
 
                     enqueue(pos);
                 }
             }
         }
-    }
-
-    private static boolean touchesLiquid(ClientLevel level, BlockPos pos) {
-        for (Direction direction : Direction.values()) {
-            if (!level.getFluidState(pos.relative(direction)).isEmpty())
-                return true;
-        }
-        return false;
     }
 }

@@ -1,5 +1,6 @@
 package com.instrumentalist.krs.screen;
 
+import com.instrumentalist.krs.hacks.features.render.Interface;
 import com.instrumentalist.krs.utils.IMinecraft;
 import com.instrumentalist.krs.Client;
 import com.instrumentalist.krs.configs.ConfigManager;
@@ -10,7 +11,6 @@ import com.instrumentalist.krs.utils.audio.UiSounds;
 import com.instrumentalist.krs.utils.nanovg.NanoVGManager;
 import com.instrumentalist.krs.utils.nanovg.NVGFonts;
 import com.instrumentalist.krs.utils.network.FileUtil;
-import com.instrumentalist.krs.utils.render.GraphicsApiCompatibility;
 import com.instrumentalist.krs.utils.render.NanoVGTheme;
 import com.instrumentalist.krs.utils.render.Shader2DRenderer;
 import com.mojang.blaze3d.platform.cursor.CursorType;
@@ -22,7 +22,6 @@ import org.nvgu.util.Alignment;
 import org.nvgu.util.NVGFont;
 
 import java.awt.*;
-import java.io.InputStream;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.function.Consumer;
@@ -379,40 +378,10 @@ public class CustomTitleScreen extends Screen implements IMinecraft {
         long currentSecond = System.currentTimeMillis() / 1000L;
         if (currentSecond != cachedTimeSecond) {
             cachedTimeSecond = currentSecond;
-            cachedTime = formatTime(LocalTime.now());
+            cachedTime = Interface.formatTime(LocalTime.now());
         }
 
         return cachedTime;
-    }
-
-    private static String formatTime(LocalTime time) {
-        char[] text = new char[8];
-        twoDigits(text, 0, time.getHour());
-        text[2] = ':';
-        twoDigits(text, 3, time.getMinute());
-        text[5] = ':';
-        twoDigits(text, 6, time.getSecond());
-        return new String(text);
-    }
-
-    private static void twoDigits(char[] text, int offset, int value) {
-        text[offset] = (char) ('0' + value / 10);
-        text[offset + 1] = (char) ('0' + value % 10);
-    }
-
-    private static boolean ensureTexture(NVGU vg, String identifier, String path) {
-        if (vg.hasTexture(identifier))
-            return true;
-
-        try (InputStream texture = CustomTitleScreen.class.getClassLoader().getResourceAsStream(path)) {
-            if (texture == null)
-                return false;
-
-            vg.createTexture(identifier, texture);
-            return vg.hasTexture(identifier);
-        } catch (RuntimeException | java.io.IOException ignored) {
-            return false;
-        }
     }
 
     @Override
@@ -452,7 +421,7 @@ public class CustomTitleScreen extends Screen implements IMinecraft {
 
             NanoVGTheme.renderPanel(vg, menuX, menuY, menuWidth, menuHeight, NanoVGTheme.RADIUS_MENU, 1f);
             NanoVGTheme.renderPanel(vg, iconX, iconY, iconSize, iconSize, NanoVGTheme.RADIUS_MENU, 1f);
-            if (ensureTexture(vg, "icon", "assets/krs/icon.png"))
+            if (NanoVGManager.ensureTexture(vg, "icon", "assets/krs/icon.png"))
                 vg.texturedRoundedRectangle(iconX, iconY, iconSize, iconSize, NanoVGTheme.RADIUS_MENU, "icon");
 
             NVGFonts.INTER_MEDIUM.drawText("Welcome to Krs Client (v" + Client.clientVersion + ")", 8f, screenHeight - 8f, 22f, Color.WHITE, Alignment.LEFT_BOTTOM, true);

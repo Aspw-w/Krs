@@ -1,5 +1,6 @@
 package com.instrumentalist.krs.utils.render.vulkan;
 
+import com.instrumentalist.krs.utils.render.CachedLayerTiming;
 import com.instrumentalist.krs.utils.render.GraphicsApiCompatibility;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.logging.LogUtils;
@@ -20,9 +21,6 @@ import java.util.Map;
 
 public final class VulkanCachedLayer {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final long MAX_FRAME_SAMPLE_NANOS = 100_000_000L;
-    private static final float ENTER_LAYER_RATIO = 0.7f;
-    private static final float LEAVE_LAYER_RATIO = 0.9f;
     private static final Vector4f TRANSPARENT = new Vector4f(0f, 0f, 0f, 0f);
     private static final Map<GraphicsApiCompatibility.Layer, VulkanCachedLayer> LAYERS = new EnumMap<>(GraphicsApiCompatibility.Layer.class);
 
@@ -37,10 +35,7 @@ public final class VulkanCachedLayer {
     private int drawnTop;
     private int drawnRight;
     private int drawnBottom;
-    private boolean layerMode;
-    private long lastFrameNanos;
-    private float averageFrameNanos;
-    private long nextRenderNanos;
+    private final CachedLayerTiming timing = new CachedLayerTiming();
 
     private VulkanCachedLayer() {
     }
@@ -57,7 +52,7 @@ public final class VulkanCachedLayer {
 
     private void render(Runnable renderer, Runnable discard) {
         long now = System.nanoTime();
-        boolean useLayer = updateMode(now);
+        boolean useLayer = timing.updateMode(now);
         VulkanUiTarget.Target main = VulkanUiTarget.current();
         if (failed || !useLayer || main == null || main.layered()) {
             valid = false;
@@ -79,7 +74,7 @@ public final class VulkanCachedLayer {
     private void renderLayered(VulkanUiTarget.Target main, Runnable renderer, Runnable discard, long now) {
         GpuDevice device = RenderSystem.getDevice();
         boolean resized = ensureTexture(device, main.width(), main.height());
-        boolean redraw = resized || !valid || now >= nextRenderNanos;
+        boolean redraw = resized || !valid || timing.isRenderDue(now);
 
         if (redraw) {
             VulkanUiPasses.closePending();
@@ -99,7 +94,7 @@ public final class VulkanCachedLayer {
             }
             empty = drawnRight <= drawnLeft || drawnBottom <= drawnTop;
             valid = true;
-            scheduleNextRender(now);
+            timing.scheduleNextRender(now);
         } else if (discard != null) {
             discard.run();
         }
@@ -115,38 +110,6 @@ public final class VulkanCachedLayer {
             pass.setUniform("InSampler", colorView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             pass.draw(3, 1, 0, 0);
         }
-    }
-
-    private boolean updateMode(long now) {
-        if (lastFrameNanos != 0L) {
-            long sample = Math.min(MAX_FRAME_SAMPLE_NANOS, now - lastFrameNanos);
-            averageFrameNanos = averageFrameNanos == 0f ? sample : averageFrameNanos * 0.95f + sample * 0.05f;
-        }
-        lastFrameNanos = now;
-
-        if (averageFrameNanos == 0f)
-            return layerMode = false;
-
-        long interval = GraphicsApiCompatibility.displayRefreshIntervalNanos(now);
-        if (layerMode)
-            layerMode = averageFrameNanos < interval * LEAVE_LAYER_RATIO;
-        else
-            layerMode = averageFrameNanos < interval * ENTER_LAYER_RATIO;
-        return layerMode;
-    }
-
-    private void scheduleNextRender(long now) {
-        long interval = GraphicsApiCompatibility.displayRefreshIntervalNanos(now);
-        long next = nextRenderNanos;
-        if (next == 0L || now - next > interval * 4L) {
-            nextRenderNanos = now + interval;
-            return;
-        }
-
-        do {
-            next += interval;
-        } while (next <= now);
-        nextRenderNanos = next;
     }
 
     private boolean ensureTexture(GpuDevice device, int targetWidth, int targetHeight) {

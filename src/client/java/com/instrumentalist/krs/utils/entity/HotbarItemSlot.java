@@ -26,18 +26,6 @@ public class HotbarItemSlot extends ItemSlot {
         return mc.player != null ? mc.player.getInventory().getItem(hotbarSlot) : ItemStack.EMPTY;
     }
 
-    public ItemStack getItem() {
-        return getItemStack();
-    }
-
-    public int getHotbarSlotForServer() {
-        return hotbarSlotForServer;
-    }
-
-    public boolean isSelected() {
-        return mc.player != null && hotbarSlotForServer == mc.player.getInventory().getSelectedSlot();
-    }
-
     public InteractionHand getUseHand() {
         return useHand;
     }

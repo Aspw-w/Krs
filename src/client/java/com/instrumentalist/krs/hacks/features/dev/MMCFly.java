@@ -17,16 +17,10 @@ public class MMCFly extends Module {
     }
 
     private int tick;
-    private int tick2;
-    private int tick3;
-    private int tick4;
 
     @Override
     public void onDisable() {
         tick = 0;
-        tick2 = 0;
-        tick3 = 0;
-        tick4 = 0;
         TimerUtil.reset();
     }
 

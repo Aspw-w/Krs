@@ -48,8 +48,4 @@ public class FloatValue extends SettingValue<Float> {
         float snapped = Math.round(value / step) * step;
         return Math.round(Math.clamp(snapped, minimum, maximum) * 10000f) / 10000f;
     }
-
-    public void set(Number newValue) {
-        set(newValue.floatValue());
-    }
 }

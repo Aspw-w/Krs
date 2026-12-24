@@ -2,7 +2,6 @@ package com.instrumentalist.krs.utils.math;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 
 public class TimerUtil {

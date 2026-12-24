@@ -62,7 +62,6 @@ final class NavBlock {
     final boolean falling;
     final boolean breakable;
     final boolean bubbles;
-    final boolean full;
     final boolean outline;
     final boolean column;
 
@@ -82,7 +81,6 @@ final class NavBlock {
         falling = false;
         breakable = false;
         bubbles = false;
-        full = false;
         outline = false;
         column = false;
     }
@@ -110,7 +108,6 @@ final class NavBlock {
         this.climbable = state.is(BlockTags.CLIMBABLE) && !(block instanceof ScaffoldingBlock) && (regions & CENTER) == 0;
         this.falling = block instanceof Fallable;
         this.breakable = !state.hasBlockEntity() && state.getDestroySpeed(level, pos) >= 0.0F;
-        this.full = state.isCollisionShapeFullBlock(level, pos);
         VoxelShape outlineShape = state.getShape(level, pos);
         this.outline = !outlineShape.isEmpty();
         this.column = outline && crossesCenter(outlineShape);
@@ -149,10 +146,6 @@ final class NavBlock {
             CACHE.put(state, info);
         }
         return info;
-    }
-
-    boolean passable(int need) {
-        return !hazard && (mask & need) == 0;
     }
 
     private static int regions(VoxelShape shape) {

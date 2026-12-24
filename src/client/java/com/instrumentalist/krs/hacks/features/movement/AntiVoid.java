@@ -2,7 +2,6 @@ package com.instrumentalist.krs.hacks.features.movement;
 
 import com.instrumentalist.krs.hacks.ModuleManager;
 import com.instrumentalist.krs.hacks.features.movement.fly.FlyModule;
-import com.instrumentalist.krs.Client;
 import com.instrumentalist.krs.events.features.ReceivedPacketEvent;
 import com.instrumentalist.krs.events.features.UpdateEvent;
 import com.instrumentalist.krs.events.features.WorldEvent;

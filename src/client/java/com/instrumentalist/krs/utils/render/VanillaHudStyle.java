@@ -157,7 +157,6 @@ public final class VanillaHudStyle implements IMinecraft {
     private static float chatScrollVelocity;
     private static long chatScrollNanos;
     private static int chatLastPos;
-    private static int chatLastTotal;
     private static Object chatNewestLine;
     private static boolean chatWasForeground;
     private static ChatComponent chatComponent;
@@ -1443,7 +1442,7 @@ public final class VanillaHudStyle implements IMinecraft {
             if (scoreLines[i].width > 0f)
                 emit(graphics, scoreLines[i], pingRight - maxPing - 14f - scoreLines[i].width, centerY, TEXT_SIZE, 1f, texts);
             float pingWidth = NVGFonts.INTER.getWidth(pings[i], 13f);
-            texts.add(new TextDraw(pings[i], NVGFonts.INTER, pingRight - pingWidth, centerY, 13f, pingColor(info.getLatency())));
+            texts.add(new TextDraw(pings[i], NVGFonts.INTER, pingRight - pingWidth, centerY, 13f, NanoVGTheme.pingColor(info.getLatency())));
         }
         cursorY = gridY + rows * TAB_ROW - 2f + (count > 0 ? TAB_INSET : 0f);
 
@@ -1482,16 +1481,6 @@ public final class VanillaHudStyle implements IMinecraft {
         for (FormattedCharSequence sequence : mc.font.split(component, Math.max(1, width)))
             lines.add(layout(sequence, TEXT_SIZE, 0xFFFFFF, false));
         return lines;
-    }
-
-    private static Color pingColor(int latency) {
-        if (latency < 0)
-            return NanoVGTheme.muted(160);
-        if (latency <= 80)
-            return NanoVGTheme.muted(220);
-        if (latency <= 180)
-            return NanoVGTheme.warning(220);
-        return NanoVGTheme.danger(220);
     }
 
     public static void beginChat(GuiGraphicsExtractor graphics, boolean styled, boolean foreground, int mouseX, int mouseY, boolean cursorOnInsertions) {
@@ -1542,7 +1531,6 @@ public final class VanillaHudStyle implements IMinecraft {
             chatScrollVelocity = 0f;
             chatWasForeground = false;
             chatLastPos = pos;
-            chatLastTotal = total;
             chatTrackValid = false;
             return pos;
         }
@@ -1563,7 +1551,6 @@ public final class VanillaHudStyle implements IMinecraft {
         }
         chatWasForeground = true;
         chatLastPos = pos;
-        chatLastTotal = total;
 
         float maxScroll = chatMaxScroll * height;
         if (chatDragging) {

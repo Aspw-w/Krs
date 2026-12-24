@@ -33,10 +33,6 @@ public class HttpUtils {
         return new BUILDER(url);
     }
 
-    public static BUILDER builder(URI uri) {
-        return new BUILDER(uri);
-    }
-
     public static class BUILDER {
         private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(10);
         private static final int MAX_RESPONSE_BYTES = 4_000_000;
@@ -58,53 +54,13 @@ public class HttpUtils {
                     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/112.0.0.0 Safari/537.36");
         }
 
-        public BUILDER header(String key, String value) {
-            builder.header(key, value);
-            return this;
-        }
-
-        public BUILDER bearer(String token) {
-            builder.header("Authorization", "Bearer " + token);
-            return this;
-        }
-
-        public BUILDER plaintext() {
-            builder.header("Content-Type", "text/plain");
-            return this;
-        }
-
         public BUILDER acceptJson() {
             builder.header("Accept", "application/json");
             return this;
         }
 
-        public BUILDER json() {
-            builder.header("Content-Type", "application/json");
-            return this;
-        }
-
-        public BUILDER form() {
-            builder.header("Content-Type", "application/x-www-form-urlencoded");
-            return this;
-        }
-
         public Optional<String> get() {
             return execute(builder.GET().build());
-        }
-
-        public Optional<String> post(String payload) {
-            builder.POST(HttpRequest.BodyPublishers.ofString(payload));
-            return execute(builder.build());
-        }
-
-        public Optional<String> put(String payload) {
-            builder.PUT(HttpRequest.BodyPublishers.ofString(payload));
-            return execute(builder.build());
-        }
-
-        public Optional<String> delete() {
-            builder.DELETE();
-            return execute(builder.build());
         }
 
         private Optional<String> execute(HttpRequest request) {

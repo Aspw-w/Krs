@@ -46,7 +46,6 @@ public final class VulkanUiEffects {
     private static final int GLYPH_UBO_BYTES = 16;
     private static final int GLYPH_INSTANCE_BYTES = 64;
     private static final float SHADOW_STRENGTH = 1.9f;
-    private static final int HUD_BLUR_BASE_DOWNSCALE = 2;
 
     private static final BlendFunction EFFECT_BLEND = new BlendFunction(
             BlendFactor.SRC_ALPHA, BlendFactor.ONE_MINUS_SRC_ALPHA, BlendFactor.ONE, BlendFactor.ONE_MINUS_SRC_ALPHA
@@ -437,7 +436,7 @@ public final class VulkanUiEffects {
             int boxCount = Math.min(request.boxCount, BATCH_SIZE);
             MemoryUtil.memSet(MemoryUtil.memAddress(CONNECTED_DATA), 0, CONNECTED_UBO_BYTES);
             float zRadius = style.zRadius > 0f ? style.zRadius : clamp(boundWidth * 0.16f, 12f, 22f);
-            putVector(CONNECTED_DATA, 0, frameWidth, frameHeight, boxCount, isVerticallySorted(request.boxes, boxCount) ? 1f : 0f);
+            putVector(CONNECTED_DATA, 0, frameWidth, frameHeight, boxCount, Shader2DRenderer.isVerticallySorted(request.boxes, boxCount) ? 1f : 0f);
             putVector(CONNECTED_DATA, 16, request.minX, request.minY, boundWidth, boundHeight);
             putVector(CONNECTED_DATA, 32, request.radius, zRadius, style.refraction, style.chromAberration);
             putVector(CONNECTED_DATA, 48, style.edgeHighlight, style.specular, style.fresnel, style.distortion);
@@ -575,7 +574,7 @@ public final class VulkanUiEffects {
         GpuDevice device = RenderSystem.getDevice();
         int width = target.width();
         int height = target.height();
-        int downscale = blurDownscale(width, height);
+        int downscale = Shader2DRenderer.hudBlurDownscale(width, height);
         int blurWidth = Math.max(1, (width + downscale - 1) / downscale);
         int blurHeight = Math.max(1, (height + downscale - 1) / downscale);
         boolean sizeChanged = cachedWidth != width || cachedHeight != height;
@@ -761,15 +760,6 @@ public final class VulkanUiEffects {
         occluderCleared = true;
     }
 
-    private static int blurDownscale(int width, int height) {
-        long pixels = (long) width * height;
-        if (pixels >= 7_000_000L)
-            return 4;
-        if (pixels >= 2_000_000L)
-            return 3;
-        return HUD_BLUR_BASE_DOWNSCALE;
-    }
-
     private static void clearEffectData(float frameWidth, float frameHeight) {
         MemoryUtil.memSet(MemoryUtil.memAddress(EFFECT_DATA), 0, EFFECT_UBO_BYTES);
         putVector(EFFECT_DATA, 0, frameWidth, frameHeight, 0f, 0f);
@@ -788,20 +778,6 @@ public final class VulkanUiEffects {
         MemoryUtil.memPutFloat(address + 4, y);
         MemoryUtil.memPutFloat(address + 8, z);
         MemoryUtil.memPutFloat(address + 12, w);
-    }
-
-    private static boolean isVerticallySorted(float[] boxes, int count) {
-        for (int index = 0; index + 1 < count; index++) {
-            int offset = index * 4;
-            int next = offset + 4;
-            float height = boxes[offset + 3];
-            float nextHeight = boxes[next + 3];
-            if (boxes[next + 1] < boxes[offset + 1]
-                    || boxes[next + 1] + nextHeight < boxes[offset + 1] + height
-                    || boxes[next + 1] + Math.max(nextHeight, 1f) < boxes[offset + 1] + Math.max(height, 1f))
-                return false;
-        }
-        return true;
     }
 
     private static float glassPadding(Shader2DRenderer.GlassRequest request) {

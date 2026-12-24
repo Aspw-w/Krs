@@ -3,7 +3,6 @@ package com.instrumentalist.mixin.injector;
 import com.instrumentalist.krs.Client;
 import com.instrumentalist.krs.events.features.AttackEvent;
 import com.instrumentalist.krs.events.features.CancelBlockBreakingEvent;
-import com.instrumentalist.krs.hacks.ModuleManager;
 import com.instrumentalist.krs.hacks.features.player.FastBreak;
 import com.instrumentalist.krs.hacks.features.world.Nuker;
 import com.instrumentalist.krs.utils.world.QueuedMiner;

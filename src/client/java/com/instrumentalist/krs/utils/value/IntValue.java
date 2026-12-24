@@ -23,8 +23,4 @@ public class IntValue extends SettingValue<Integer> {
     public IntValue(String name, int value, int minimum, int maximum) {
         this(name, value, minimum, maximum, "", () -> true);
     }
-
-    public void set(Number newValue) {
-        set(newValue.intValue());
-    }
 }

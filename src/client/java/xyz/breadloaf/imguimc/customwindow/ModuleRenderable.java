@@ -50,7 +50,6 @@ import xyz.breadloaf.imguimc.theme.ImGuiDarkTheme;
 import xyz.breadloaf.imguimc.theme.ImGuiLightTheme;
 
 import java.awt.Color;
-import java.io.File;
 import java.lang.reflect.Field;
 import java.nio.file.Path;
 import java.util.*;
@@ -382,9 +381,9 @@ public class ModuleRenderable implements Renderable, IMinecraft {
                         String showConfigName = configName.equalsIgnoreCase(Client.configManager.configCurrent) ? configName + " <- Current" : configName;
 
                         if (imgui.ImGui.selectable(showConfigName)) {
-                            saveCurrentModuleConfig();
+                            Client.configManager.saveCurrentConfigIfExists();
                             Client.configManager.loadConfig(configName, false);
-                            saveLoadedModuleConfig(configName);
+                            Client.configManager.saveConfigIfExists(configName, true);
                             inputBuffers.clear();
                         }
                     }
@@ -422,9 +421,9 @@ public class ModuleRenderable implements Renderable, IMinecraft {
                         String showConfigName = configName.equalsIgnoreCase(Client.configManager.bindCurrent) ? configName + " <- Current" : configName;
 
                         if (imgui.ImGui.selectable(showConfigName)) {
-                            saveCurrentBindConfig();
+                            Client.configManager.saveCurrentBindIfExists();
                             Client.configManager.loadBind(configName);
-                            saveLoadedBindConfig(configName);
+                            Client.configManager.saveBindIfExists(configName, true);
                             inputBuffers.clear();
                         }
                     }
@@ -447,7 +446,7 @@ public class ModuleRenderable implements Renderable, IMinecraft {
                         String configName = config.replace(".json", "");
 
                         if (imgui.ImGui.selectable(configName)) {
-                            saveCurrentModuleConfig();
+                            Client.configManager.saveCurrentConfigIfExists();
                             Client.configManager.loadConfig(configName, true);
                             inputBuffers.clear();
                         }
@@ -474,34 +473,6 @@ public class ModuleRenderable implements Renderable, IMinecraft {
 
     private static String configName(Path config) {
         return config.getFileName().toString().replace(".json", "");
-    }
-
-    private static void saveCurrentModuleConfig() {
-        File prevBase = new File(Client.configManager.BASE_DIR, "module_configs");
-        File prevModuleFile = new File(prevBase, Client.configManager.configCurrent + ".json");
-        if (prevBase.exists() && prevModuleFile.exists())
-            Client.configManager.saveConfigFile(Client.configManager.configCurrent, false);
-    }
-
-    private static void saveLoadedModuleConfig(String configName) {
-        File base = new File(Client.configManager.BASE_DIR, "module_configs");
-        File moduleFile = new File(base, configName + ".json");
-        if (base.exists() && moduleFile.exists())
-            Client.configManager.saveConfigFile(configName, true);
-    }
-
-    private static void saveCurrentBindConfig() {
-        File prevBase = new File(Client.configManager.BASE_DIR, "bind_configs");
-        File prevBindFile = new File(prevBase, Client.configManager.bindCurrent + ".json");
-        if (prevBase.exists() && prevBindFile.exists())
-            Client.configManager.saveBindFile(Client.configManager.bindCurrent, false);
-    }
-
-    private static void saveLoadedBindConfig(String configName) {
-        File base = new File(Client.configManager.BASE_DIR, "bind_configs");
-        File bindFile = new File(base, configName + ".json");
-        if (base.exists() && bindFile.exists())
-            Client.configManager.saveBindFile(configName, true);
     }
 
     private static void showLog(Boolean chat, String message) {
@@ -860,21 +831,7 @@ public class ModuleRenderable implements Renderable, IMinecraft {
         if (module == null)
             return Collections.emptyList();
 
-        return moduleSettingsCache.computeIfAbsent(module, this::readSettings);
-    }
-
-    private List<SettingValue<?>> readSettings(Module module) {
-        List<SettingValue<?>> values = new ArrayList<>();
-        for (Field field : ModuleManager.getSettings(module)) {
-            try {
-                Object setting = field.get(module);
-                if (setting instanceof SettingValue<?> value)
-                    values.add(value);
-            } catch (IllegalAccessException e) {
-                throw new RuntimeException(e);
-            }
-        }
-        return values.isEmpty() ? Collections.emptyList() : List.copyOf(values);
+        return moduleSettingsCache.computeIfAbsent(module, ModuleManager::readSettingValues);
     }
 
     private void renderSetting(SettingValue<?> settingValue, String moduleName) {

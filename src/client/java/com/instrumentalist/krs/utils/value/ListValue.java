@@ -19,10 +19,6 @@ public class ListValue extends SettingValue<String> {
         this(name, values, value, () -> true);
     }
 
-    public boolean contains(String string) {
-        return findIndex(string) >= 0;
-    }
-
     @Override
     protected void changeValue(String value) {
         int index = findIndex(value);
@@ -40,20 +36,6 @@ public class ListValue extends SettingValue<String> {
         if (index >= 0 && index < values.length) {
             set(values[index]);
         }
-    }
-
-    public void nextValue() {
-        if (values.length == 0) return;
-
-        int index = (currentIndex + 1) % values.length;
-        setByIndex(index);
-    }
-
-    public void previousValue() {
-        if (values.length == 0) return;
-
-        int index = (currentIndex - 1 + values.length) % values.length;
-        setByIndex(index);
     }
 
     private int findIndex(String value) {

@@ -6,7 +6,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -72,25 +71,6 @@ public final class ToolUtil implements IMinecraft {
         return bestSpeed > 1.0 ? bestSlot : -1;
     }
 
-    public int findBestSword() {
-        var player = mc.player;
-        if (player == null) return -1;
-
-        int bestSwordSlot = -1;
-        double highestStrength = -1.0;
-
-        for (int i = 0; i <= 8; i++) {
-            ItemStack stack = player.getInventory().getItem(i);
-            int strength = materialStrength(stack.getItem());
-            if (strength >= 0 && strength > highestStrength) {
-                highestStrength = strength;
-                bestSwordSlot = i;
-            }
-        }
-
-        return bestSwordSlot;
-    }
-
     public boolean isSword(ItemStack stack) {
         return materialStrength(stack.getItem()) >= 0;
     }
@@ -109,7 +89,7 @@ public final class ToolUtil implements IMinecraft {
         return info != null ? info[1] : 0;
     }
 
-    private int getEnchantmentLevel(ItemEnchantments itemEnchantments, ResourceKey<Enchantment> enchantment) {
+    public static int getEnchantmentLevel(ItemEnchantments itemEnchantments, ResourceKey<Enchantment> enchantment) {
         for (var entry : itemEnchantments.entrySet()) {
             if (entry.getKey().is(enchantment)) return entry.getIntValue();
         }

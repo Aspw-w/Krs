@@ -23,6 +23,7 @@ import com.instrumentalist.krs.utils.entity.PlayerUtil;
 import com.instrumentalist.krs.utils.math.BehaviorUtils;
 import com.instrumentalist.krs.utils.packet.BlinkUtil;
 import com.instrumentalist.krs.utils.render.RenderUtil;
+import com.instrumentalist.krs.utils.value.SettingValue;
 import com.instrumentalist.mixin.Initializer;
 import com.instrumentalist.krs.utils.math.Tuple;
 import com.instrumentalist.krs.screen.NanoVGClickGuiScreen;
@@ -179,6 +180,19 @@ public class ModuleManager implements EventListener {
             settings.add(field);
         }
         return List.copyOf(settings);
+    }
+
+    public static List<SettingValue<?>> readSettingValues(Module module) {
+        List<SettingValue<?>> values = new ArrayList<>();
+        for (Field field : getSettings(module)) {
+            try {
+                if (field.get(module) instanceof SettingValue<?> value)
+                    values.add(value);
+            } catch (IllegalAccessException e) {
+                throw new RuntimeException(e);
+            }
+        }
+        return List.copyOf(values);
     }
 
     public static boolean getModuleState(Class<? extends Module> moduleClass) {

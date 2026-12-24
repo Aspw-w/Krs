@@ -24,26 +24,12 @@ public final class BlinkUtil {
     private BlinkUtil() {
     }
 
-    public int getPacketCount() {
-        synchronized (packets) {
-            return packets.size();
-        }
-    }
-
     public boolean getLimiter() {
         return limiter;
     }
 
-    public void setLimiter(boolean limiter) {
-        this.limiter = limiter;
-    }
-
     public boolean getBlinking() {
         return blinking;
-    }
-
-    public void setBlinking(boolean blinking) {
-        this.blinking = blinking;
     }
 
     public void addPacket(Packet<?> packet) {

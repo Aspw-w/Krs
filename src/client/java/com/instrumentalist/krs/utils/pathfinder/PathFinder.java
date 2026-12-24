@@ -95,10 +95,6 @@ public class PathFinder implements IMinecraft {
         return new Vec3(Math.floor(vec.x), Math.floor(vec.y), Math.floor(vec.z));
     }
 
-    public static boolean isValid(final Vec3 loc, final boolean checkGround) {
-        return isValid((int) loc.x, (int) loc.y, (int) loc.z, checkGround);
-    }
-
     public static boolean isValid(final int x, final int y, final int z, final boolean checkGround) {
         if (mc.level == null) return false;
 

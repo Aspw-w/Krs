@@ -225,11 +225,6 @@ public final class ModelProfile {
             return this;
         }
 
-        public Builder sleeve(float depth) {
-            lm.sleeve = depth;
-            return this;
-        }
-
         public Builder sleeve(float depth, float start) {
             lm.sleeve = depth;
             lm.sleeveStart = start;
@@ -253,12 +248,6 @@ public final class ModelProfile {
 
         public Builder sleeveFold(float fraction) {
             lm.sleeveFold = fraction;
-            return this;
-        }
-
-        public Builder headRim(float y, float x) {
-            lm.headRimY = y;
-            lm.headRimX = x;
             return this;
         }
 
@@ -289,24 +278,8 @@ public final class ModelProfile {
             return this;
         }
 
-        public Builder propKeep(float x, float y, float z, float radius) {
-            lm.propKeep = new float[]{x, y, z};
-            lm.propKeepRadius = radius;
-            return this;
-        }
-
-        public Builder neckBlend(float halfWidth) {
-            lm.neckBlend = halfWidth;
-            return this;
-        }
-
         public Builder headPivot(float raise) {
             lm.headPivotRaise = raise;
-            return this;
-        }
-
-        public Builder flatShade(String... materials) {
-            flat = materials;
             return this;
         }
 

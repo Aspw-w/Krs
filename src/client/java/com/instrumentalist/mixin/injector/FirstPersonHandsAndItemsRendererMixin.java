@@ -883,7 +883,7 @@ public abstract class FirstPersonHandsAndItemsRendererMixin implements IMinecraf
             }
         } else if (PlayerUtil.INSTANCE.getSpoofSlot() != null) {
             if (hand == InteractionHand.MAIN_HAND) {
-                ItemStack spoofedStack = this.getFirstPersonSpoofStack(player);
+                ItemStack spoofedStack = PlayerUtil.INSTANCE.getSpoofStack(player);
                 if (!this.shouldRenderFirstPersonSpoof(player, spoofedStack))
                     return;
 
@@ -932,15 +932,6 @@ public abstract class FirstPersonHandsAndItemsRendererMixin implements IMinecraf
 
         ItemUseAnimation useAnimation = player.getUseItem().getUseAnimation();
         return useAnimation == ItemUseAnimation.BOW || useAnimation == ItemUseAnimation.CROSSBOW;
-    }
-
-    @Unique
-    private ItemStack getFirstPersonSpoofStack(LocalPlayer player) {
-        Integer spoofSlot = PlayerUtil.INSTANCE.getSpoofSlot();
-        if (player == null || spoofSlot == null || spoofSlot < 0 || spoofSlot > 8)
-            return null;
-
-        return player.getInventory().getItem(spoofSlot);
     }
 
     @Unique

@@ -28,10 +28,6 @@ public final class GuiInputBlocker implements IMinecraft {
         return ModuleManager.isDebugRendering && (mc.gui.screen() == null || mc.gui.screen() instanceof ChatScreen || ImguiLoader.wantsCaptureMouse());
     }
 
-    public static boolean shouldAllowWorldHudOverlays() {
-        return ModuleManager.isDebugRendering;
-    }
-
     public static boolean shouldPreserveCursorOnMouseGrab() {
         return ModuleManager.isDebugRendering && !closingDebugScreen;
     }
@@ -67,10 +63,6 @@ public final class GuiInputBlocker implements IMinecraft {
 
     public static boolean shouldBlockMinecraftKeyEvent(int keyCode) {
         return shouldBlockMinecraftKeyboard() && keyCode != Keys.KEY_ESCAPE;
-    }
-
-    public static int sanitizeMouseCoordinate(int coordinate) {
-        return shouldBlockMinecraftMouse() ? -1_000_000 : coordinate;
     }
 
     public static boolean shouldBlockMovementKey(int keyCode) {

@@ -792,10 +792,6 @@ public class Freecam extends Module {
         return canFly;
     }
 
-    public static void setCanFly(boolean value) {
-        canFly = value;
-    }
-
     public static Vec3 getCamPos(float partialTicks) {
         return new Vec3(
                 Mth.lerp((double) partialTicks, prevCamPos.x, camPos.x),

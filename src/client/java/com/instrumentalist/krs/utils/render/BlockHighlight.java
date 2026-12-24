@@ -92,16 +92,8 @@ public final class BlockHighlight implements EventListener {
     private int usedLevels;
     private long lastFrameNanos;
 
-    public BlockHighlight() {
-        this(DEFAULT_FADE_OUT_SECONDS);
-    }
-
     public BlockHighlight(Color color) {
         this(DEFAULT_FADE_OUT_SECONDS, color);
-    }
-
-    public BlockHighlight(float fadeOutSeconds) {
-        this(fadeOutSeconds, RenderColors.DEFAULT);
     }
 
     public BlockHighlight(float fadeOutSeconds, Color color) {

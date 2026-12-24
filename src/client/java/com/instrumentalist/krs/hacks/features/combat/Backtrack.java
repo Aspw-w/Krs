@@ -8,7 +8,6 @@ import com.instrumentalist.krs.events.features.Render3DEvent;
 import com.instrumentalist.krs.events.features.WorldEvent;
 import com.instrumentalist.krs.hacks.Module;
 import com.instrumentalist.krs.hacks.ModuleCategory;
-import com.instrumentalist.krs.utils.entity.FakePlayerEntity;
 import com.instrumentalist.krs.utils.math.MSTimer;
 import com.instrumentalist.krs.utils.packet.PacketUtil;
 import com.instrumentalist.krs.utils.packet.ServerPositionTracker;
@@ -69,10 +68,6 @@ public class Backtrack extends Module {
         super("Backtrack", ModuleCategory.Combat, Keys.KEY_UNKNOWN, false, true);
     }
 
-    public boolean isBacktracking() {
-        return tempEnabled && needFreeze;
-    }
-
     @Override
     public String tag() {
         return trackDelay.get() + "ms";
@@ -131,7 +126,7 @@ public class Backtrack extends Module {
     @Override
     public void onAttack(AttackEvent event) {
         Entity target = event.entity;
-        if (target != null && target != mc.player && !(target instanceof FakePlayerEntity)) {
+        if (target != null && target != mc.player) {
             if (needFreeze && isTarget(target))
                 attackedWhileFrozen = true;
             setTarget(target);

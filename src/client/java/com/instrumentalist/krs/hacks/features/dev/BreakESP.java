@@ -103,7 +103,6 @@ public class BreakESP extends Module {
             entries.put(key, entry);
         }
 
-        entry.stage = stage;
         entry.updatedMillis = System.currentTimeMillis();
         Entity breaker = level.getEntity(packet.getId());
         if (breaker != null)
@@ -155,7 +154,6 @@ public class BreakESP extends Module {
     private static final class Entry {
         private final BlockPos pos;
         private String breakerName;
-        private int stage;
         private long updatedMillis;
         private boolean alerted;
 

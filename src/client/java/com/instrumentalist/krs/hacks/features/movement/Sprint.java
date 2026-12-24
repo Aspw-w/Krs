@@ -94,11 +94,11 @@ public class Sprint extends Module {
             return fallbackYaw;
 
         Input input = player.input.keyPresses == null ? Input.EMPTY : player.input.keyPresses;
-        if (!isMoving(input))
+        if (!MovementUtil.isMoving(input))
             return fallbackYaw;
 
         if (MovementFix.shouldFixMovement())
-            return getMovementDirection(MovementFix.getMovementYaw(), input);
+            return MovementUtil.getMovementDirection(MovementFix.getMovementYaw(), input);
 
         return MovementUtil.getPlayerDirection();
     }
@@ -181,39 +181,11 @@ public class Sprint extends Module {
     }
 
     private static boolean hasSprintImpulse(Input input) {
-        return multiDirection.get() ? isMoving(input) : hasForwardImpulse(input);
-    }
-
-    private static boolean isMoving(Input input) {
-        return input.forward() != input.backward() || input.left() != input.right();
+        return multiDirection.get() ? MovementUtil.isMoving(input) : hasForwardImpulse(input);
     }
 
     private static boolean hasForwardImpulse(Input input) {
         return KeyboardInput.calculateImpulse(input.forward(), input.backward()) > 1.0E-5F;
-    }
-
-    private static float getMovementDirection(float facingYaw, Input input) {
-        if (input == null)
-            return facingYaw;
-
-        float yaw = facingYaw;
-        float forwardMultiplier;
-
-        if (input.backward() && !input.forward()) {
-            yaw += 180f;
-            forwardMultiplier = -0.5f;
-        } else if (input.forward() && !input.backward()) {
-            forwardMultiplier = 0.5f;
-        } else {
-            forwardMultiplier = 1f;
-        }
-
-        if (input.left() && !input.right())
-            yaw -= 90f * forwardMultiplier;
-        if (input.right() && !input.left())
-            yaw += 90f * forwardMultiplier;
-
-        return (yaw % 360f + 360f) % 360f;
     }
 
     public static boolean keepSprintHook(Player entity) {

@@ -19,10 +19,6 @@ public final class ItemUseHold {
         HOLDERS.remove(owner);
     }
 
-    public static boolean isHeld(Object owner) {
-        return HOLDERS.contains(owner);
-    }
-
     public static boolean shouldBlockRelease() {
         return !releasing && !HOLDERS.isEmpty();
     }

@@ -21,7 +21,6 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.instrumentalist.krs.utils.math.TimerUtil;
 import com.instrumentalist.mixin.oringo.ITimerScaledTick;
-import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemCooldowns;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;

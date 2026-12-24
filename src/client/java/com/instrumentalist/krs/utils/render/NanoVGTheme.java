@@ -13,13 +13,11 @@ public final class NanoVGTheme {
     public static final Color DANGER = new Color(0xE5, 0x48, 0x4D);
     public static final Color WARNING = new Color(0xE8, 0xB0, 0x4A);
     public static final Color ACCENT = new Color(0xED, 0xED, 0xED);
-    public static final Color ACCENT_WARM = new Color(0xFF, 0x6C, 0x52);
     public static final Color ICON_IDLE = new Color(0xA0, 0xA0, 0xA6);
     public static final float RADIUS_LABEL = 4f;
     public static final float RADIUS_HUD = 6f;
     public static final float RADIUS_PANEL = 10f;
     public static final float RADIUS_MENU = 12f;
-    public static final float RADIUS_CONTROL = RADIUS_HUD;
     private static final Shader2DRenderer.GlassRequest PANEL_GLASS = Shader2DRenderer.GlassRequest.panel();
     private static final Shader2DRenderer.GlassRequest COMPACT_GLASS = Shader2DRenderer.GlassRequest.compact();
     private static final Shader2DRenderer.GlassRequest CONTROL_GLASS = Shader2DRenderer.GlassRequest.control();
@@ -33,7 +31,6 @@ public final class NanoVGTheme {
     public static final Color INPUT_FOCUS = new Color(0xE6, 0xE6, 0xE6);
     public static final Color SCROLLBAR_THUMB = new Color(0xE6, 0xE6, 0xE6);
     public static final Color CONTROL_TRACK = new Color(255, 255, 255, 56);
-    public static final Color LIST_CHIP = new Color(255, 255, 255, 210);
     public static final Color KNOB_FILL = Color.WHITE;
     public static final Color KNOB_ON_FILL = new Color(0x1A, 0x1A, 0x1C);
     private static final float[] CONNECTED_BOXES = new float[256];
@@ -257,12 +254,6 @@ public final class NanoVGTheme {
 
     public static void renderCompact(NVGU vg, float x, float y, float width, float height,
                                      float topLeft, float topRight, float bottomRight, float bottomLeft,
-                                     float alpha) {
-        renderCompact(vg, x, y, width, height, topLeft, topRight, bottomRight, bottomLeft, alpha, 0);
-    }
-
-    public static void renderCompact(NVGU vg, float x, float y, float width, float height,
-                                     float topLeft, float topRight, float bottomRight, float bottomLeft,
                                      float alpha, int backgroundAlphaOffset) {
         float opacity = opacity(alpha);
         if (!isDrawable(width, height, opacity))
@@ -277,10 +268,6 @@ public final class NanoVGTheme {
 
     public static Color accent(int alpha) {
         return new Color(ACCENT.getRed(), ACCENT.getGreen(), ACCENT.getBlue(), Math.clamp(alpha, 0, 255));
-    }
-
-    public static Color accentWarm(int alpha) {
-        return new Color(ACCENT_WARM.getRed(), ACCENT_WARM.getGreen(), ACCENT_WARM.getBlue(), Math.clamp(alpha, 0, 255));
     }
 
     public static Color iconIdle(int alpha) {
@@ -323,10 +310,6 @@ public final class NanoVGTheme {
         return new Color(BASE.getRed(), BASE.getGreen(), BASE.getBlue(), Math.clamp(alpha, 0, 255));
     }
 
-    public static Color scaledAlpha(Color color, float alpha) {
-        return scaledAlpha(color, alpha, 0);
-    }
-
     public static Color scaledAlpha(Color color, float alpha, int baseAlphaOffset) {
         float opacity = opacity(alpha);
         return new Color(
@@ -337,20 +320,26 @@ public final class NanoVGTheme {
         );
     }
 
-    public static Color offsetAlpha(Color color, int alphaOffset) {
-        return new Color(
-                color.getRed(),
-                color.getGreen(),
-                color.getBlue(),
-                Math.clamp(color.getAlpha() + alphaOffset, 0, 255)
-        );
-    }
-
     private static boolean isDrawable(float width, float height, float alpha) {
         return width > 0f && height > 0f && alpha > 0.001f;
     }
 
     private static float opacity(float alpha) {
         return Float.isFinite(alpha) ? Math.clamp(alpha, 0f, 1f) : 0f;
+    }
+
+    public static Color pingColor(int latency) {
+        if (latency < 0)
+            return muted(160);
+        if (latency <= 80)
+            return muted(220);
+        if (latency <= 180)
+            return warning(220);
+        return danger(220);
+    }
+
+    public static float approach(float current, float target, float deltaSpeed) {
+        float amount = Math.clamp(deltaSpeed * 0.9f, 0.08f, 1f);
+        return current + (target - current) * amount;
     }
 }

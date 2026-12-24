@@ -53,7 +53,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
 
-
 /**
  * Keeps the legacy NanoVG and ImGui OpenGL renderers usable when Minecraft is
  * running on a non-OpenGL graphics backend.
@@ -69,7 +68,6 @@ public final class GraphicsApiCompatibility {
     private static final long CONTINUOUS_LAYER_TIMEOUT_NANOS = 100_000_000L;
     private static final int TRANSFER_SLOT_COUNT = 4;
     private static final int TRANSFER_FREE = 0;
-    private static final int TRANSFER_COPYING = 1;
     private static final int TRANSFER_READY = 2;
     private static final int TRANSFER_GPU_IN_FLIGHT = 3;
     private static final int FALLBACK_REFRESH_RATE = 120;
@@ -355,15 +353,6 @@ public final class GraphicsApiCompatibility {
             SDLVideo.SDL_GL_MakeCurrent(previousWindow, previousContext);
             GL.setCapabilities(previousCapabilities);
         }
-    }
-
-    /**
-     * Renders one transparent legacy UI layer and composites it over the
-     * current Minecraft main target. Calls may be nested by immediate-mode
-     * helpers without clearing the layer again.
-     */
-    public static void renderOffscreenLayer(Runnable renderer) {
-        renderOffscreenLayer(Layer.NANO_VG_IMMEDIATE, renderer, null);
     }
 
     public static void renderOffscreenLayer(Layer layer, Runnable renderer) {

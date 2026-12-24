@@ -1,16 +1,8 @@
 package com.instrumentalist.krs.utils.pathfinder;
 
 import com.instrumentalist.krs.utils.IMinecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
-import net.minecraft.world.level.block.AbstractSkullBlock;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.BushBlock;
-import net.minecraft.world.level.block.CeilingHangingSignBlock;
-import net.minecraft.world.level.block.StandingSignBlock;
-import net.minecraft.world.level.block.WallHangingSignBlock;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.phys.AABB;
@@ -23,37 +15,9 @@ public class MainPathFinder implements IMinecraft {
     private static final int MAX_SCAN_NODES = 32;
     static final int MAX_DASH_DISTANCE_SQUARED = 5 * 5;
 
-    private final ArrayList<Vec3> path = new ArrayList<>();
-
-    public MainPathFinder(final Vec3 startVec3, final Vec3 endVec3) {
-        Vec3 startVec31 = new Vec3(startVec3.x, startVec3.y, startVec3.z);
-        Vec3 endVec31 = new Vec3(endVec3.x, endVec3.y, endVec3.z);
-    }
-
-    public ArrayList<Vec3> getPath() {
-        return this.path;
-    }
 
     public static boolean isValid(final int x, final int y, final int z, final boolean checkGround) {
         return PathFinder.isValid(x, y, z, checkGround);
-    }
-
-    public static boolean canPassThrough(final BlockPos pos) {
-        ClientLevel level = mc.level;
-        if (level == null) return false;
-        Block block = level.getBlockState(pos).getBlock();
-        Block down = level.getBlockState(pos.below()).getBlock();
-
-        return block.defaultBlockState().isAir()
-                || down instanceof AbstractSkullBlock
-                || block instanceof BushBlock
-                || block instanceof StandingSignBlock
-                || block instanceof CeilingHangingSignBlock
-                || block instanceof WallHangingSignBlock
-                || block == Blocks.LADDER
-                || block == Blocks.VINE
-                || block == Blocks.SCAFFOLDING
-                || block == Blocks.WATER;
     }
 
     public static boolean isClearSegment(final Vec3 from, final Vec3 to) {

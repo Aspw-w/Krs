@@ -16,28 +16,14 @@ public class BehaviorUtils implements IMinecraft {
 
     public static boolean noKillAura = false;
 
-    public static boolean isBot(LivingEntity entity) {
-        return isBot(entity, ModuleManager.getModuleState(AntiBot.class));
-    }
-
     public static boolean isBot(LivingEntity entity, boolean antiBotEnabled) {
         if (!antiBotEnabled || !(entity instanceof Player) || entity instanceof LocalPlayer) return false;
         return AntiBot.inBotList(entity);
     }
 
-    public static boolean isTeammate(LivingEntity entity) {
-        return isTeammate(entity, ModuleManager.getModuleState(Teams.class));
-    }
-
     public static boolean isTeammate(LivingEntity entity, boolean teamsEnabled) {
         if (!teamsEnabled || !(entity instanceof Player) || entity instanceof LocalPlayer) return false;
         return Teams.isInClientPlayersTeam(entity);
-    }
-
-    public static List<Entity> getTargetList() {
-        ArrayList<Entity> result = new ArrayList<>(4);
-        fillTargetList(result);
-        return result.isEmpty() ? Collections.emptyList() : result;
     }
 
     public static void fillTargetList(List<Entity> result) {

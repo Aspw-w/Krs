@@ -96,9 +96,10 @@ public class Client implements IMinecraft {
                 nanoVgManager.shutdown();
         });
         shutdownStep("cached HUD layer", () -> {
-            if (!GraphicsApiCompatibility.usesCompatibilityRenderer())
+            if (!GraphicsApiCompatibility.usesCompatibilityRenderer()) {
                 OpenGlHudLayer.destroy();
                 MainTargetFramebuffer.destroyLayers();
+            }
         });
         shutdownStep("ImGui", ImguiLoader::shutdown);
         shutdownStep("NanoVG", () -> GraphicsApiCompatibility.runWithOpenGlContext(() -> {

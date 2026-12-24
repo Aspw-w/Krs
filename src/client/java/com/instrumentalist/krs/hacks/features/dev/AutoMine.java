@@ -7,14 +7,13 @@ import com.instrumentalist.krs.events.features.WorldEvent;
 import com.instrumentalist.krs.hacks.Module;
 import com.instrumentalist.krs.hacks.ModuleCategory;
 import com.instrumentalist.krs.hacks.ModuleManager;
-import com.instrumentalist.krs.hacks.features.player.AutoTool;
 import com.instrumentalist.krs.hacks.features.player.Scaffold;
 import com.instrumentalist.krs.utils.entity.PlayerUtil;
 import com.instrumentalist.krs.utils.input.Keys;
-import com.instrumentalist.krs.utils.math.ToolUtil;
 import com.instrumentalist.krs.utils.render.BlockHighlight;
 import com.instrumentalist.krs.utils.render.RenderColors;
 import com.instrumentalist.krs.utils.value.BooleanValue;
+import com.instrumentalist.krs.utils.world.AutoToolSlot;
 import com.instrumentalist.krs.utils.world.QueuedMiner;
 import com.instrumentalist.mixin.injector.MultiPlayerGameModeAccessor;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -43,7 +42,7 @@ public class AutoMine extends Module {
 
     private final BlockHighlight highlight = new BlockHighlight(0.2f, RenderColors.AUTO_MINE).visibleWhen(() -> showBlockHighlight.get());
     private BlockPos current;
-    private int originalSlot = -1;
+    private final AutoToolSlot toolSlot = new AutoToolSlot();
     private boolean stopping;
 
     public AutoMine() {
@@ -65,7 +64,7 @@ public class AutoMine extends Module {
     public void onWorld(WorldEvent event) {
         current = null;
         mining = false;
-        originalSlot = -1;
+        toolSlot.forget();
         highlight.release();
     }
 
@@ -109,10 +108,10 @@ public class AutoMine extends Module {
         }
 
         if (current != null && !current.equals(pos))
-            restoreSlot();
+            toolSlot.restore();
 
         current = pos.immutable();
-        selectTool(player, current);
+        toolSlot.select(player, current);
         if (AutoToolSaver.isAboutToBreak(player.getMainHandItem())) {
             stop();
             return;
@@ -162,33 +161,7 @@ public class AutoMine extends Module {
         }
         current = null;
         mining = false;
-        restoreSlot();
-    }
-
-    private void selectTool(LocalPlayer player, BlockPos pos) {
-        if (!ModuleManager.getModuleState(AutoTool.class))
-            return;
-
-        int bestSlot = ToolUtil.INSTANCE.findBestTool(pos);
-        int selected = player.getInventory().getSelectedSlot();
-        if (bestSlot == -1 || bestSlot == selected)
-            return;
-
-        if (originalSlot == -1)
-            originalSlot = selected;
-        PlayerUtil.INSTANCE.doSpoof(originalSlot);
-        player.getInventory().setSelectedSlot(bestSlot);
-    }
-
-    private void restoreSlot() {
-        if (originalSlot == -1)
-            return;
-
-        LocalPlayer player = mc.player;
-        if (player != null && player.getInventory().getSelectedSlot() != originalSlot)
-            player.getInventory().setSelectedSlot(originalSlot);
-        originalSlot = -1;
-        PlayerUtil.INSTANCE.stopSpoof();
+        toolSlot.restore();
     }
 
     @Override

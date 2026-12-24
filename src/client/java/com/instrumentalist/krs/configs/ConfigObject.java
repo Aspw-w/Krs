@@ -68,10 +68,6 @@ public class ConfigObject {
         return Tuple.of(jo, bjo);
     }
 
-    public void load(JsonObject jsonObject) {
-        load(jsonObject, false);
-    }
-
     /**
      * @param legacyKeys whether key binds in {@code jsonObject} are GLFW key codes written by a pre 26.3 client
      */
@@ -103,10 +99,6 @@ public class ConfigObject {
             module.setState(state);
         } catch (RuntimeException ignored) {
         }
-    }
-
-    public void loadBind(JsonObject jsonObject) {
-        loadBind(jsonObject, false);
     }
 
     public void loadBind(JsonObject jsonObject, boolean legacyKeys) {

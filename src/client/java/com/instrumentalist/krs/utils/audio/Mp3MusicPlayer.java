@@ -91,12 +91,6 @@ public final class Mp3MusicPlayer implements AutoCloseable {
         }
     }
 
-    public int getFramePosition() {
-        synchronized (lock) {
-            return activePlayer == null ? playbackFramePosition : activePlayer.getFramePosition();
-        }
-    }
-
     private void playbackLoop(int threadGeneration) {
         while (isPlaying(threadGeneration)) {
             TrackingAdvancedPlayer player = null;

@@ -6,6 +6,7 @@ import net.minecraft.client.player.ClientInput;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -23,24 +24,12 @@ public class MovementUtil implements IMinecraft {
         return motion.x != 0.0 || motion.y != 0.0 || motion.z != 0.0;
     }
 
-    public static boolean hasMotion(double threshold) {
-        var player = mc.player;
-        if (player == null) return false;
-
-        var motion = player.getDeltaMovement();
-        return motion.length() > Math.max(0.0, threshold);
-    }
-
     public static boolean hasXZMotion() {
         var player = mc.player;
         if (player == null) return false;
 
         var motion = player.getDeltaMovement();
         return motion.x != 0.0 || motion.z != 0.0;
-    }
-
-    public static boolean hasXZMotion(double threshold) {
-        return getSpeed() > Math.max(0.0, threshold);
     }
 
     public static boolean isMoving() {
@@ -60,22 +49,6 @@ public class MovementUtil implements IMinecraft {
 
     public static boolean isMovingForward() {
         return getForwardImpulse() > 0.0f;
-    }
-
-    public static boolean isMovingBackward() {
-        return getForwardImpulse() < 0.0f;
-    }
-
-    public static boolean isMovingLeft() {
-        return getLeftImpulse() > 0.0f;
-    }
-
-    public static boolean isMovingRight() {
-        return getLeftImpulse() < 0.0f;
-    }
-
-    public static boolean isMovingOnlyForward() {
-        return isMovingForward() && getLeftImpulse() == 0.0f;
     }
 
     public static double getBaseMoveSpeed(double customSpeed) {
@@ -117,14 +90,32 @@ public class MovementUtil implements IMinecraft {
         setVelocityXZ(0.0, 0.0);
     }
 
-    public static boolean isDiagonal(float threshold) {
-        float yaw = getPlayerDirection();
-        yaw = Math.abs(((yaw + 360) % 360));
-        boolean isNorth = Math.abs(yaw) < threshold || Math.abs(yaw - 360) < threshold;
-        boolean isSouth = Math.abs(yaw - 180) < threshold;
-        boolean isEast = Math.abs(yaw - 90) < threshold;
-        boolean isWest = Math.abs(yaw - 270) < threshold;
-        return (!isNorth && !isSouth && !isEast && !isWest);
+    public static boolean isMoving(Input input) {
+        return input.forward() != input.backward() || input.left() != input.right();
+    }
+
+    public static float getMovementDirection(float facingYaw, Input input) {
+        if (input == null)
+            return facingYaw;
+
+        float yaw = facingYaw;
+        float forwardMultiplier;
+
+        if (input.backward() && !input.forward()) {
+            yaw += 180f;
+            forwardMultiplier = -0.5f;
+        } else if (input.forward() && !input.backward()) {
+            forwardMultiplier = 0.5f;
+        } else {
+            forwardMultiplier = 1f;
+        }
+
+        if (input.left() && !input.right())
+            yaw -= 90f * forwardMultiplier;
+        if (input.right() && !input.left())
+            yaw += 90f * forwardMultiplier;
+
+        return (yaw % 360f + 360f) % 360f;
     }
 
     public static float getPlayerDirection() {
@@ -184,23 +175,12 @@ public class MovementUtil implements IMinecraft {
         return player.getDeltaMovement();
     }
 
-    public static Vec3 getVelocityXZ() {
-        var motion = getVelocity();
-        return new Vec3(motion.x, 0.0, motion.z);
-    }
-
     public static void setVelocityXZ(double x, double z) {
         var player = mc.player;
         if (player == null) return;
 
         var motion = player.getDeltaMovement();
         player.setDeltaMovement(x, motion.y, z);
-    }
-
-    public static void setVelocityXZ(Vec3 motion) {
-        if (motion == null) return;
-
-        setVelocityXZ(motion.x, motion.z);
     }
 
     public static void addVelocity(double x, double y, double z) {
@@ -323,13 +303,6 @@ public class MovementUtil implements IMinecraft {
         return velocityX * velocityX + velocityZ * velocityZ;
     }
 
-    public static double getMotionY() {
-        var player = mc.player;
-        if (player == null) return 0.0;
-
-        return player.getDeltaMovement().y;
-    }
-
     public static Vec3 getHorizontalDirectionVector(float yaw) {
         double yawRad = Math.toRadians(yaw);
         return normalizeHorizontal(-Math.sin(yawRad), Math.cos(yawRad));
@@ -386,10 +359,6 @@ public class MovementUtil implements IMinecraft {
         if (mc.options.keyShift.isDown()) motionY -= downSpeed;
 
         return motionY;
-    }
-
-    public static void jump(double motionY) {
-        setVelocityY(motionY);
     }
 
     public static boolean tryJump(double motionY) {

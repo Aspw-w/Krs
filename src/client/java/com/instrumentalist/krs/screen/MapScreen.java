@@ -1,7 +1,7 @@
 package com.instrumentalist.krs.screen;
 
 import com.instrumentalist.krs.Client;
-import com.instrumentalist.krs.hacks.features.render.Interface;
+import com.instrumentalist.krs.hacks.features.render.hud.Minimap;
 import com.instrumentalist.krs.utils.input.Keys;
 import com.instrumentalist.krs.utils.nanovg.NanoVGManager;
 import com.instrumentalist.krs.utils.render.NanoVGTheme;
@@ -235,7 +235,7 @@ public class MapScreen extends Screen {
                     int referenceY = hasCeiling
                             ? minecraft.player.getBlockY()
                             : surfaceY - Math.clamp((surfaceY - northY) * 8, -14, 14);
-                    color = Interface.getMinimapTerrainColor(level, samplePos.set(x, surfaceY, z), surfaceY, referenceY);
+                    color = Minimap.getTerrainColor(level, samplePos.set(x, surfaceY, z), surfaceY, referenceY);
                     if (color != 0)
                         color |= 0xFF;
                 }

@@ -7,11 +7,9 @@ import com.instrumentalist.krs.utils.render.RenderColors;
 import com.instrumentalist.krs.events.features.*;
 import com.instrumentalist.krs.hacks.Module;
 import com.instrumentalist.krs.hacks.ModuleCategory;
-import com.instrumentalist.krs.utils.ChatUtil;
 import com.instrumentalist.krs.utils.entity.EntityExtension;
 import com.instrumentalist.krs.utils.packet.PacketUtil;
 import com.instrumentalist.krs.utils.pathfinder.MainPathFinder;
-import com.instrumentalist.krs.utils.render.RenderUtil;
 import com.instrumentalist.krs.utils.input.Keys;
 import com.instrumentalist.krs.utils.render.PathLines;
 
