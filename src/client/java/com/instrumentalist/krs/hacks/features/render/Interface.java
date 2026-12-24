@@ -8,6 +8,7 @@ import com.instrumentalist.krs.events.features.WorldEvent;
 import com.instrumentalist.krs.hacks.Module;
 import com.instrumentalist.krs.hacks.ModuleCategory;
 import com.instrumentalist.krs.hacks.ModuleManager;
+import com.instrumentalist.krs.utils.rotation.AimHistory;
 import com.instrumentalist.krs.hacks.features.render.hud.Minimap;
 import com.instrumentalist.krs.hacks.features.render.hud.PlayerListHud;
 import com.instrumentalist.krs.hacks.features.render.hud.TabGui;
@@ -284,7 +285,8 @@ public class Interface extends Module {
     private static final int INFO_BREAKING = 2;
     private static final int INFO_SCAFFOLD_BLOCKS = 3;
     private static final int INFO_MURDERER_COUNT = 4;
-    private static final float[] moduleInformationFadeProgress = new float[5];
+    private static final int INFO_CALCULATING_ROTATIONS = 5;
+    private static final float[] moduleInformationFadeProgress = new float[6];
     private long lastRenderNanos;
 
     private final Minimap minimap = new Minimap();
@@ -921,6 +923,12 @@ public class Interface extends Module {
             entries.add(new StyledTextRenderEntry("Amount: " + scaffoldBlocks, centerX, startY, progress));
         }
         if (scaffoldActive) startY -= 40f;
+
+        boolean calculatingRotations = mc.player != null && !Client.rotationManager.aimHistory.isReady();
+        progress = advanceModuleInformationFade(INFO_CALCULATING_ROTATIONS, calculatingRotations, deltaSpeed);
+        if (progress > 0f)
+            entries.add(new StyledTextRenderEntry("Calculating Rotations... (" + Client.rotationManager.aimHistory.recordedFlicks() + "/" + AimHistory.REQUIRED_FLICKS + ")", centerX, startY, progress));
+        if (calculatingRotations) startY -= 40f;
 
         List<Player> murdererList = MurdererDetector.murderers;
         if (!murdererList.isEmpty()) {

@@ -127,6 +127,9 @@ public abstract class LocalPlayerMixin extends Player {
             return;
         }
 
+        if (Client.rotationManager != null)
+            Client.rotationManager.aimHistory.addMouseMovement(deltaYaw, deltaPitch);
+
         super.turn(deltaYaw, deltaPitch);
     }
 

@@ -23,6 +23,7 @@ import java.util.Optional;
 
 public class RotationManager {
     private final Minecraft mc = Minecraft.getInstance();
+    public final AimHistory aimHistory = new AimHistory();
 
     private float clientYaw;
     private float clientPitch;
@@ -141,6 +142,20 @@ public class RotationManager {
 
     public void startRotation(float yaw, float pitch, float yawSpeed, float pitchSpeed) {
         rotateToward(yaw, pitch, yawSpeed, pitchSpeed, true, true);
+    }
+
+    public void startRecordedRotation(float yaw, float pitch) {
+        startRecordedRotation(yaw, pitch, 180.0f);
+    }
+
+    public void startRecordedRotation(float yaw, float pitch, float maxPitchSpeed) {
+        float yawDiff = Math.abs(Mth.wrapDegrees(yaw - getClientYaw()));
+        float pitchDiff = Math.abs(Math.clamp(pitch, -90.0f, 90.0f) - getClientPitch());
+        float progress = Math.min(
+                aimHistory.speed() / (float) Math.hypot(yawDiff, pitchDiff),
+                Mth.lerp(aimHistory.relativeSpeed(), 0.5f, 1.0f)
+        );
+        startRotation(yaw, pitch, yawDiff * progress, Math.min(pitchDiff * progress, maxPitchSpeed));
     }
 
     public void startRotationUnclampedPitch(float yaw, float pitch, float speed) {

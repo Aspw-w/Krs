@@ -201,12 +201,19 @@ public class KillAura extends Module {
     );
 
     @Setting
+    private static final BooleanValue undetectableRotating = new BooleanValue(
+            "Undetectable Rotating",
+            false,
+            rotations::get
+    );
+
+    @Setting
     private final FloatValue maxRotationSpeed = new FloatValue(
             "Max Rotation Speed",
             60f,
             1f,
             180f,
-            rotations::get
+            () -> rotations.get() && !undetectableRotating.get()
     );
 
     @Setting
@@ -215,7 +222,7 @@ public class KillAura extends Module {
             40f,
             1f,
             180f,
-            rotations::get
+            () -> rotations.get() && !undetectableRotating.get()
     );
 
     @Setting
@@ -574,9 +581,26 @@ public class KillAura extends Module {
     }
 
     private float getRotationSpeed() {
-        float min = minRotationSpeed.get();
-        float max = maxRotationSpeed.get();
-        return RandomUtil.nextFloat(Math.min(min, max), Math.max(min, max));
+        if (usesRecordedRotation())
+            return Client.rotationManager.aimHistory.speed();
+
+        float min = Math.min(minRotationSpeed.get(), maxRotationSpeed.get());
+        float max = Math.max(minRotationSpeed.get(), maxRotationSpeed.get());
+        return RandomUtil.nextFloat(min, max);
+    }
+
+    private boolean usesRecordedRotation() {
+        return undetectableRotating.get() && Client.rotationManager.aimHistory.isReady();
+    }
+
+    @Override
+    public boolean isFunctional() {
+        return super.isFunctional()
+                && (!usesUndetectableRotating() || Client.rotationManager.aimHistory.isReady());
+    }
+
+    public static boolean usesUndetectableRotating() {
+        return rotations.get() && undetectableRotating.get();
     }
 
     @Override
@@ -665,6 +689,12 @@ public class KillAura extends Module {
         }
 
         restoreShieldBreakSlot(false);
+
+        if (!isFunctional()) {
+            projectileAttacker.reset(true);
+            reset();
+            return;
+        }
 
         if (mc.gameMode.getPlayerMode() == GameType.SPECTATOR) {
             reset();
@@ -1128,7 +1158,10 @@ public class KillAura extends Module {
             );
         }
 
-        Client.rotationManager.startRotation(rotationTarget.yaw(), rotationTarget.pitch(), rotationSpeed);
+        if (usesRecordedRotation())
+            Client.rotationManager.startRecordedRotation(rotationTarget.yaw(), rotationTarget.pitch());
+        else
+            Client.rotationManager.startRotation(rotationTarget.yaw(), rotationTarget.pitch(), rotationSpeed);
         return Client.rotationManager.canHitEntityAtRotation(
                 target,
                 Client.rotationManager.getRotationYaw(),
