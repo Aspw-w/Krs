@@ -5,7 +5,7 @@ import java.util.Arrays;
 import java.util.List;
 
 public final class AimHistory {
-    public static final int REQUIRED_FLICKS = 10;
+    private static final int REQUIRED_FLICKS = 10;
     private static final int MAX_FLICKS = 100;
     private static final int MAX_FLICK_TICKS = 20;
     private static final float MIN_DEGREES_PER_TICK = 5.0f;
@@ -43,10 +43,6 @@ public final class AimHistory {
             recording.add(speed);
         if (!fastEnough || recording.size() >= MAX_FLICK_TICKS)
             finishFlick();
-    }
-
-    public int recordedFlicks() {
-        return flicks.size();
     }
 
     public boolean isReady() {
@@ -125,7 +121,7 @@ public final class AimHistory {
 
         for (int i = 0; i < MAX_FLICKS * 3; i++) {
             recordFlick(history, 40, 20, 30, 40);
-            assert history.recordedFlicks() == Math.min(REQUIRED_FLICKS + i + 1, MAX_FLICKS);
+            assert history.flicks.size() == Math.min(REQUIRED_FLICKS + i + 1, MAX_FLICKS);
             assert history.speed() >= MIN_DEGREES_PER_TICK;
         }
 
@@ -139,10 +135,10 @@ public final class AimHistory {
 
         AimHistory counted = new AimHistory();
         recordFlick(counted, 40);
-        assert counted.recordedFlicks() == 1;
+        assert counted.flicks.size() == 1;
         double[] twoSeconds = new double[MAX_FLICK_TICKS * 2];
         Arrays.fill(twoSeconds, 20);
         recordFlick(counted, twoSeconds);
-        assert counted.recordedFlicks() == 3;
+        assert counted.flicks.size() == 3;
     }
 }
