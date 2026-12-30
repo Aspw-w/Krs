@@ -53,7 +53,9 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.FishingRodItem;
 import net.minecraft.world.item.ItemUseAnimation;
+import net.minecraft.world.item.SpawnEggItem;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import com.instrumentalist.krs.hacks.features.player.Freecam;
@@ -83,8 +85,19 @@ public abstract class MinecraftMixin implements IMinecraft {
         return LegacyRenderer.callWithoutSwing(() -> original.call(player, hand, animation, sendToSwingingEntity));
     }
 
+    @WrapOperation(method = "startUseItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;Z)Z", ordinal = 1))
+    private boolean legacyRendererSpawnEggSwingHook(LocalPlayer player, InteractionHand hand, SwingAnimation animation, boolean sendToSwingingEntity, Operation<Boolean> original) {
+        if (!(player.getItemInHand(hand).getItem() instanceof SpawnEggItem))
+            return original.call(player, hand, animation, sendToSwingingEntity);
+
+        return LegacyRenderer.callWithoutSwing(() -> original.call(player, hand, animation, sendToSwingingEntity));
+    }
+
     @WrapOperation(method = "startUseItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;swing(Lnet/minecraft/world/InteractionHand;Lnet/minecraft/world/item/component/SwingAnimation;Z)Z", ordinal = 2))
     private boolean legacyRendererItemUseSwingHook(LocalPlayer player, InteractionHand hand, SwingAnimation animation, boolean sendToSwingingEntity, Operation<Boolean> original) {
+        if (player.getItemInHand(hand).getItem() instanceof FishingRodItem)
+            return original.call(player, hand, animation, sendToSwingingEntity);
+
         return LegacyRenderer.callWithoutSwing(() -> original.call(player, hand, animation, sendToSwingingEntity));
     }
 
