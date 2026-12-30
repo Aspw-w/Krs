@@ -28,7 +28,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.math.Axis;
 import org.joml.Matrix4f;
-import org.joml.Matrix4fc;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -123,10 +122,21 @@ public abstract class GameRendererMixin implements DebugOverlayRenderer, IMinecr
     )
     private GpuBufferSlice krs$captureShaderEspProjection(ProjectionMatrixBuffer projectionMatrixBuffer, Matrix4f projectionMatrix, Operation<GpuBufferSlice> original, @Local PoseStack bobStack) {
         krs$levelBobStack = bobStack;
-        Chams.setLevelBob(bobStack.last().pose());
-        Matrix4fc viewRotationMatrix = this.gameRenderState.levelRenderState.cameraRenderState.viewRotationMatrix;
-        RenderUtil.INSTANCE.updateRenderedWorldProjection(projectionMatrix, viewRotationMatrix);
+        if (!projectionMatrix.equals(this.gameRenderState.levelRenderState.cameraRenderState.projectionMatrix))
+            Chams.setLevelBob(bobStack.last().pose());
         return original.call(projectionMatrixBuffer, projectionMatrix);
+    }
+
+    @Inject(
+            method = "renderLevel()V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/renderer/LevelRenderer;render(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Z)V",
+                    shift = At.Shift.AFTER
+            )
+    )
+    private void krs$captureRenderedWorldProjection(CallbackInfo ci, @Local Matrix4f projectionMatrix) {
+        RenderUtil.INSTANCE.updateRenderedWorldProjection(projectionMatrix, this.gameRenderState.levelRenderState.cameraRenderState.viewRotationMatrix);
     }
 
     @Override
