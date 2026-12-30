@@ -1,5 +1,6 @@
 package com.instrumentalist.krs.utils.render;
 
+import com.instrumentalist.krs.utils.nanovg.NanoVGManager;
 import com.instrumentalist.krs.utils.render.vulkan.VulkanUiEffects;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
@@ -280,8 +281,18 @@ public final class Shader2DRenderer {
         boolean hasConnectedGlassRequests = connectedGlassRequests != null && !connectedGlassRequests.isEmpty();
         if (!hasBlurRequests && !hasShadowRequests && !hasGlassRequests && !hasConnectedGlassRequests)
             return;
+
+        float glassScale = GLASS_REFERENCE_UI_SCALE / NanoVGManager.getUiScale();
+        if (hasGlassRequests) {
+            for (GlassRequest request : glassRequests)
+                request.scale(glassScale);
+        }
+        if (hasConnectedGlassRequests) {
+            for (ConnectedGlassRequest request : connectedGlassRequests)
+                request.scale(glassScale);
+        }
         if (useVulkan()) {
-            VulkanUiEffects.drawEffects(frameWidth, frameHeight, blurRequests, shadowRequests, glassRequests, connectedGlassRequests);
+            VulkanUiEffects.drawEffects(frameWidth, frameHeight, glassScale, blurRequests, shadowRequests, glassRequests, connectedGlassRequests);
             return;
         }
 
@@ -290,10 +301,10 @@ public final class Shader2DRenderer {
         GlStateSnapshot state = GlStateSnapshot.capture();
         try {
             if (hasGlassRequests) {
-                drawGlassRequests(frameWidth, frameHeight, state, glassRequests);
+                drawGlassRequests(frameWidth * glassScale, frameHeight * glassScale, glassScale, state, glassRequests);
             }
             if (hasConnectedGlassRequests) {
-                drawConnectedGlassRequests(frameWidth, frameHeight, state, connectedGlassRequests);
+                drawConnectedGlassRequests(frameWidth * glassScale, frameHeight * glassScale, glassScale, state, connectedGlassRequests);
             }
 
             if (hasBlurRequests) {
@@ -493,14 +504,14 @@ public final class Shader2DRenderer {
         GL11.glDisable(GL11.GL_BLEND);
     }
 
-    private void drawGlassRequests(float frameWidth, float frameHeight, GlStateSnapshot state, List<GlassRequest> requests) {
+    private void drawGlassRequests(float frameWidth, float frameHeight, float glassScale, GlStateSnapshot state, List<GlassRequest> requests) {
         int viewportWidth = Math.max(1, state.viewportWidth());
         int viewportHeight = Math.max(1, state.viewportHeight());
         float blurRadius = 0f;
         for (int i = 0, n = requests.size(); i < n; i++) {
             GlassRequest request = requests.get(i);
             if (isDrawableGlassRequest(request))
-                blurRadius = Math.max(blurRadius, clamp(request.blurAmount * 24f, 0f, 24f));
+                blurRadius = Math.max(blurRadius, glassBlurRadius(request, glassScale));
         }
 
         ensureBackgroundTextures(state, viewportWidth, viewportHeight, blurRadius);
@@ -628,14 +639,14 @@ public final class Shader2DRenderer {
         return Math.max(request.shadowSpread, 1f) + Math.abs(request.shadowOffsetY) + 12f;
     }
 
-    private void drawConnectedGlassRequests(float frameWidth, float frameHeight, GlStateSnapshot state, List<ConnectedGlassRequest> requests) {
+    private void drawConnectedGlassRequests(float frameWidth, float frameHeight, float glassScale, GlStateSnapshot state, List<ConnectedGlassRequest> requests) {
         int viewportWidth = Math.max(1, state.viewportWidth());
         int viewportHeight = Math.max(1, state.viewportHeight());
         float blurRadius = 0f;
         for (int i = 0, n = requests.size(); i < n; i++) {
             ConnectedGlassRequest request = requests.get(i);
             if (isDrawableConnectedGlassRequest(request))
-                blurRadius = Math.max(blurRadius, clamp(request.style.blurAmount * 24f, 0f, 24f));
+                blurRadius = Math.max(blurRadius, glassBlurRadius(request.style, glassScale));
         }
 
         ensureBackgroundTextures(state, viewportWidth, viewportHeight, blurRadius);
@@ -715,6 +726,12 @@ public final class Shader2DRenderer {
                 return false;
         }
         return true;
+    }
+
+    private static final float GLASS_REFERENCE_UI_SCALE = 2f;
+
+    public static float glassBlurRadius(GlassRequest request, float glassScale) {
+        return clamp(request.blurAmount * 24f / glassScale, 0f, 24f);
     }
 
     private static final float SHADOW_STRENGTH = 1.9f;
@@ -1303,6 +1320,19 @@ public final class Shader2DRenderer {
             return this;
         }
 
+        private void scale(float factor) {
+            x *= factor;
+            y *= factor;
+            width *= factor;
+            height *= factor;
+            radius *= factor;
+            zRadius *= factor;
+            refraction *= factor;
+            chromAberration *= factor;
+            shadowSpread *= factor;
+            shadowOffsetY *= factor;
+        }
+
         public static GlassRequest panel() {
             GlassRequest request = new GlassRequest();
             request.refraction = 1.3f;
@@ -1373,6 +1403,19 @@ public final class Shader2DRenderer {
         public float maxX = Float.NEGATIVE_INFINITY;
         public float maxY = Float.NEGATIVE_INFINITY;
         public final GlassRequest style = new GlassRequest();
+
+        private void scale(float factor) {
+            for (int i = 0; i < boxCount * 4; i++) {
+                boxes[i] *= factor;
+                radii[i] *= factor;
+            }
+            radius *= factor;
+            minX *= factor;
+            minY *= factor;
+            maxX *= factor;
+            maxY *= factor;
+            style.scale(factor);
+        }
 
         public ConnectedGlassRequest set(float[] source, float[] sourceRadii, int count, float radius, GlassRequest style) {
             this.boxCount = Math.max(0, Math.min(count, CONNECTED_BOX_LIMIT));

@@ -244,7 +244,7 @@ public final class VulkanUiEffects {
         return encoder.transientMemory().uploadGpu(MemoryUtil.memByteBuffer(MemoryUtil.memAddress(data), bytes), alignment(device), GpuBuffer.USAGE_UNIFORM);
     }
 
-    public static void drawEffects(float frameWidth, float frameHeight,
+    public static void drawEffects(float frameWidth, float frameHeight, float glassScale,
                                    List<Shader2DRenderer.BlurRequest> blurRequests,
                                    List<Shader2DRenderer.ShadowRequest> shadowRequests,
                                    List<Shader2DRenderer.GlassRequest> glassRequests,
@@ -257,9 +257,9 @@ public final class VulkanUiEffects {
 
         try {
             if (glassRequests != null && !glassRequests.isEmpty())
-                drawGlass(frameWidth, frameHeight, target, glassRequests);
+                drawGlass(frameWidth * glassScale, frameHeight * glassScale, glassScale, target, glassRequests);
             if (connectedGlassRequests != null && !connectedGlassRequests.isEmpty())
-                drawConnectedGlass(frameWidth, frameHeight, target, connectedGlassRequests);
+                drawConnectedGlass(frameWidth * glassScale, frameHeight * glassScale, glassScale, target, connectedGlassRequests);
             if (blurRequests != null && !blurRequests.isEmpty())
                 drawBlur(frameWidth, frameHeight, target, blurRequests);
             if (shadowRequests != null && !shadowRequests.isEmpty())
@@ -352,13 +352,13 @@ public final class VulkanUiEffects {
         }
     }
 
-    private static void drawGlass(float frameWidth, float frameHeight, VulkanUiTarget.Target target, List<Shader2DRenderer.GlassRequest> requests) {
+    private static void drawGlass(float frameWidth, float frameHeight, float glassScale, VulkanUiTarget.Target target, List<Shader2DRenderer.GlassRequest> requests) {
         float blurRadius = 0f;
         resetBounds(target, frameWidth, frameHeight);
         for (int index = 0, size = requests.size(); index < size; index++) {
             Shader2DRenderer.GlassRequest request = requests.get(index);
             if (isDrawableGlass(request)) {
-                blurRadius = Math.max(blurRadius, clamp(request.blurAmount * 24f, 0f, 24f));
+                blurRadius = Math.max(blurRadius, Shader2DRenderer.glassBlurRadius(request, glassScale));
                 float padding = glassPadding(request);
                 includeBounds(request.x - padding, request.y - padding, request.width + padding * 2f, request.height + padding * 2f);
             }
@@ -405,14 +405,14 @@ public final class VulkanUiEffects {
         }
     }
 
-    private static void drawConnectedGlass(float frameWidth, float frameHeight, VulkanUiTarget.Target target,
+    private static void drawConnectedGlass(float frameWidth, float frameHeight, float glassScale, VulkanUiTarget.Target target,
                                            List<Shader2DRenderer.ConnectedGlassRequest> requests) {
         float blurRadius = 0f;
         resetBounds(target, frameWidth, frameHeight);
         for (int index = 0, size = requests.size(); index < size; index++) {
             Shader2DRenderer.ConnectedGlassRequest request = requests.get(index);
             if (isDrawableConnectedGlass(request)) {
-                blurRadius = Math.max(blurRadius, clamp(request.style.blurAmount * 24f, 0f, 24f));
+                blurRadius = Math.max(blurRadius, Shader2DRenderer.glassBlurRadius(request.style, glassScale));
                 float padding = glassPadding(request.style);
                 includeBounds(request.minX - padding, request.minY - padding,
                         request.maxX - request.minX + padding * 2f, request.maxY - request.minY + padding * 2f);
