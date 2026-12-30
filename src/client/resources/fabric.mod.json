@@ -24,7 +24,7 @@
   "depends": {
     "fabricloader": ">=0.20.1",
     "fabric-api": "*",
-    "minecraft": "~26.4",
+    "minecraft": "~26.4.1",
     "java": ">=25"
   },
   "accessWidener": "krs.accesswidener"
